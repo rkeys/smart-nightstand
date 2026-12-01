@@ -50,7 +50,7 @@ Flash **Raspberry Pi OS Lite** with [Raspberry Pi Imager](https://www.raspberryp
 - your time zone (match Home Assistant's)
 - SSH turned on, so you can log in from your computer
 
-Then log in (`ssh <your user>@bedroom-pi.local`) and run:
+After flashing the OS, log into the Pi (`ssh <your user>@bedroom-pi.local`) and run:
 
 ```sh
 sudo apt install -y git
@@ -69,13 +69,13 @@ rsync -av ~/Meditations/ <your user>@bedroom-pi.local:Music/
 
 Titles and album art come from the files themselves. If you're adding a lot, give the first scan a few minutes.
 
-If you're using AirPods, pick a pair that isn't on your Apple ID (forget them on your iPhone first). Otherwise your iPhone and Mac will keep stealing them back.
+If you're using AirPods, ideally you should use a dedicated pair. If not, you'll want to have your Apple devices far away from your bedroom so the AirPods don't try connecting to them automatically.
 
-Want more detail, or need to pair headphones by hand? It's all in [pi/README.md](pi/README.md).
+For more detail on the Pi setup, see [pi/README.md](pi/README.md).
 
 ### 2. The knob
 
-1. Open **https://rkeys.github.io/pi-and-dial/** in Chrome or Edge on your computer.
+1. Open **https://rkeys.github.io/pi-and-dial/** in a browser on your computer.
 2. Plug in the knob with a USB-C cable that carries data (some only charge), click **Connect**, then **Install**.
 3. Type in your Wi-Fi name and password when it asks.
 
@@ -83,9 +83,9 @@ Want more detail, or need to pair headphones by hand? It's all in [pi/README.md]
 
 Within 15 minutes of the knob turning on, Home Assistant will find it. Go to **Settings > Devices & services**, and click **Add** on the knob. If you miss the window, unplug the knob and plug it back in.
 
-Open the knob's device page and paste your pairing key into **Pi pairing key**. Your meditations show up on the knob a few seconds later.
+Open the knob's device page and paste your pairing key from step 1 into **Pi pairing key**. Your meditations should show up on the knob within a few seconds.
 
-If the knob says "Pi not connected", put the Pi's IP address in **Pi address** instead. You can find it by running `hostname -I` on the Pi. Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
+If the knob says "Pi not connected", put the Pi's IP address in **Pi address** instead. You can find it by running `hostname -I` on the Pi. If you've lost the key, you can run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
 
 You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
@@ -95,7 +95,7 @@ These all live on the knob's device page in Home Assistant. For the speaker and 
 
 **Play the alarm on a speaker in Home Assistant.** Put the speaker's entity ID in **Alarm speaker** (something like `media_player.bedroom_speaker`). It plays the MP3 you put on the Pi. To play something else, put a URL or the speaker's own media ID in **Alarm sound**.
 
-**Turn on a lamp from the clock.** Put a light or a script in **Clock press**, like `light.bedside_lamp`. Clicking the knob on the clock page toggles it, even with the screen off. A script lets you get fancier. Mine turns my bedside lamp on dim and red.
+**Turn on a lamp from the clock.** Put a light or a script in **Clock press**, like `light.bedside_lamp`. Clicking the knob on the clock page toggles a chosen light on and off through Home Assistant.
 
 **Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
 
