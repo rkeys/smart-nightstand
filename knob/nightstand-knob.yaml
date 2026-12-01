@@ -1256,8 +1256,18 @@ interval:
 sensor:
   - platform: rotary_encoder
     name: "Knob"
-    pin_a: GPIO45
-    pin_b: GPIO42
+    # Pull-ups hold the dial's pins steady between clicks, so electrical
+    # noise isn't read as extra turns.
+    pin_a:
+      number: GPIO45
+      mode:
+        input: true
+        pullup: true
+    pin_b:
+      number: GPIO42
+      mode:
+        input: true
+        pullup: true
     # With the screen on, turning changes the alarm on the alarm page,
     # scrolls the calendar page, steps through meditations on the meditation
     # page, and changes the headphone volume on the volume page. Otherwise it
