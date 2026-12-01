@@ -4,36 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Nightstand knob installer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Space+Grotesk:wght@400;700&family=Space+Mono&display=swap" rel="stylesheet">
   <script type="module" src="https://unpkg.com/esp-web-tools@10.2.1/dist/web/install-button.js?module"></script>
   <style>
-    :root { color-scheme: light dark; --bg: #faf7f2; --fg: #2e2a24; --muted: #6e6455; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #1a1814; --fg: #e8dcc6; --muted: #9a8c76; } }
-    body { margin: 0; background: var(--bg); color: var(--fg);
-           font: 17px/1.55 system-ui, -apple-system, sans-serif; }
-    main { max-width: 640px; margin: 0 auto; padding: 48px 16px; }
-    h1 { font-size: 28px; margin: 0 0 8px; }
-    p, li { color: var(--fg); }
+    :root {
+      --paper: #F5EFE2; --sand: #DDD0BA; --ink: #2C1F14; --muted: #6B5A48;
+      --terracotta: #C4603A;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper: #2C1F14; --sand: #46352A; --ink: #F5EFE2; --muted: #DDD0BA; --terracotta: #D9805C; }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background-color: var(--paper); color: var(--ink);
+      font: 17px/1.6 "Space Grotesk", system-ui, sans-serif;
+      /* paper grain */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.17 0 0 0 0 0.12 0 0 0 0 0.08 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    main { max-width: 620px; margin: 0 auto; padding: 56px 16px 64px; }
+    .label {
+      display: inline-block; font: 13px "Space Mono", monospace; letter-spacing: .08em;
+      text-transform: uppercase; border: 2px solid var(--ink); border-radius: 999px; padding: 3px 12px;
+    }
+    h1 { font: 800 clamp(34px, 8vw, 52px)/1.05 "Fraunces", Georgia, serif; margin: 18px 0 14px; letter-spacing: -.01em; }
+    p { margin: 0 0 14px; }
+    ol { padding-left: 0; list-style: none; counter-reset: step; margin: 24px 0; }
+    ol li {
+      counter-increment: step; position: relative; padding: 14px 16px 14px 56px; margin-bottom: 10px;
+      background: color-mix(in srgb, var(--sand) 55%, transparent); border-radius: 14px;
+    }
+    ol li::before {
+      content: counter(step); position: absolute; left: 14px; top: 12px; width: 30px; height: 30px;
+      display: grid; place-items: center; border-radius: 50%; background: var(--terracotta); color: #F5EFE2;
+      font: 700 15px "Space Grotesk", sans-serif;
+    }
+    esp-web-install-button { display: inline-block; margin: 8px 0 28px; }
+    button.go {
+      font: 700 17px "Space Grotesk", sans-serif; background: var(--terracotta); color: #F5EFE2;
+      border: 0; border-radius: 999px; padding: 12px 26px; cursor: pointer;
+    }
     .note { color: var(--muted); font-size: 15px; }
-    esp-web-install-button { display: inline-block; margin: 16px 0 24px; }
-    a { color: inherit; }
+    a { color: var(--terracotta); font-weight: 700; }
+    footer { margin-top: 40px; font: 13px "Space Mono", monospace; color: var(--muted); }
   </style>
 </head>
 <body>
   <main>
-    <h1>Nightstand knob installer</h1>
-    <p>Puts the firmware on an Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display.</p>
+    <span class="label">Pi and dial</span>
+    <h1>Set up your nightstand knob</h1>
+    <p>This puts the firmware on an Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display. It takes a couple of minutes.</p>
     <ol>
-      <li>Plug the knob into this computer with a USB-C data cable.</li>
-      <li>Click <strong>Connect</strong>, pick the knob's port, then <strong>Install</strong>.</li>
-      <li>When it asks, enter your Wi-Fi name and password.</li>
+      <li>Plug the knob into this computer with a USB-C cable that carries data. Some cables only charge.</li>
+      <li>Click <strong>Connect</strong>, pick the knob's port, then click <strong>Install</strong>.</li>
+      <li>When it asks, type in your Wi-Fi name and password.</li>
     </ol>
     <esp-web-install-button manifest="firmware/nightstand-knob.manifest.json">
-      <span slot="unsupported">This browser can't install firmware. Use Chrome or Edge on a computer.</span>
+      <button slot="activate" class="go">Connect</button>
+      <span slot="unsupported">This browser can't install firmware. Open this page in Chrome or Edge on a computer.</span>
       <span slot="not-allowed">This page needs to be opened over HTTPS.</span>
     </esp-web-install-button>
-    <p>Then add the knob in Home Assistant within 15 minutes and follow the rest of the setup in the
+    <p>Then add the knob in Home Assistant within 15 minutes and pick up the setup in the
       <a href="https://github.com/rkeys/pi-and-dial#3-home-assistant">README</a>.</p>
-    <p class="note">Works in Chrome and Edge. If no port shows up, try another cable: some USB-C cables only charge.</p>
+    <p class="note">No port showing up? Try a different cable.</p>
+    <footer>Rebecca Keys</footer>
   </main>
 </body>
 </html>

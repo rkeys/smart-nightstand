@@ -1,28 +1,33 @@
-# Pi and dial: a nightstand alarm and meditation player
+# Pi and dial
 
-A round knob on your nightstand that shows the time, sets your alarm, and plays bedtime meditations to your Bluetooth headphones. A Raspberry Pi in the room does the audio.
+My nightstand has a little round knob on it. It's my clock and my alarm, and at bedtime it plays a meditation straight into my headphones so I'm not waking anyone up. A Raspberry Pi tucked away in the room does all the audio.
 
-- **Alarm:** turn the knob to set it, click to turn it on or off. Click to snooze (10, 5, 2, then 1 minute), double click to turn it off. It skips weekends unless you turn it on.
-- **Meditations:** turn to pick one, click to play or pause. They play only in your headphones, never out loud, and each one stops when it ends.
-- **Volume:** while a meditation plays, swipe to the volume page and turn the knob.
-- **Optional:** a calendar page, and a click on the clock that toggles a lamp.
+This is the code behind it, from my video [LINK TO VIDEO]. You're welcome to build your own.
 
-This is the code from my video. I'm sharing it as-is: I'm not reviewing pull requests or answering issues. Fork it and make it your own.
+Quick heads-up before you dive in: I'm sharing this as-is. I won't be reviewing pull requests or answering issues, so if you want to change something, fork it and make it yours.
+
+## What it does
+
+Turn the knob to set your alarm, click to turn it on or off. When it goes off in the morning, click to snooze (10 minutes, then 5, then 2, then 1) or double click to turn it off for the day. It skips weekends on its own, but you can still turn it on for a Saturday.
+
+At night, turn to pick a meditation and click to play. It only ever plays in your headphones, never out loud, and it stops when the meditation ends instead of rolling into the next one. Swipe over to the volume page and turn the knob to make it quieter.
+
+If you want them, you can also add a calendar page and have a click on the clock turn on a lamp. I use mine as a dim red nightlight for jotting things down at night.
 
 ## What you need
 
 | Part | Notes |
 | --- | --- |
-| Raspberry Pi with Wi-Fi and Bluetooth | Tested on a Pi 3 B+. A Pi Zero 2 W, 3, 4 or 5 should work too, as should any Debian or Ubuntu computer with Bluetooth (untested). |
-| microSD card and the Pi's power supply | A weak power supply makes the Pi drop Wi-Fi. |
-| [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | The knob. It's an ESP32-S3 with a 240×240 round touchscreen and a dial. Other ESP32 boards may work after changing the screen and dial settings (untested). |
-| Bluetooth headphones | Tested with AirPods. |
-| A speaker for the alarm | Either a speaker Home Assistant can play to (Sonos, Google/Nest, and so on), or a speaker plugged into the Pi's headphone jack or USB (untested). |
-| Home Assistant | For the time, and the optional speaker, lamp and calendar. |
+| Raspberry Pi with Wi-Fi and Bluetooth | I use a Pi 3 B+, which is honestly more than this needs. A Pi Zero 2 W, 3, 4 or 5 should work too, or any Debian or Ubuntu computer with Bluetooth. I haven't tested those. |
+| microSD card and the Pi's power supply | Use the official power supply. A weak one makes the Pi drop Wi-Fi. |
+| [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is the knob. It's an ESP32-S3 with a round touchscreen and a dial. Other ESP32 boards might work if you rewrite the screen and dial settings, but I haven't tried. |
+| Bluetooth headphones | I use AirPods. |
+| A speaker for the alarm | Either a speaker Home Assistant can play to (Sonos, Nest and so on) or one plugged into the Pi. More on that below. |
+| Home Assistant | The knob gets the time from it, plus the optional speaker, lamp and calendar. |
 
-\* This is an affiliate link: I earn a small commission if you buy through it, at no extra cost to you. Thank you for supporting my work!
+\* That's an affiliate link, so I earn a small commission if you buy through it, at no extra cost to you. Thank you for supporting my work!
 
-**Which speaker?** A speaker plugged into the Pi rings from the Pi's own clock, so it still rings when Wi-Fi or Home Assistant is down. A speaker in Home Assistant needs both to be up. The Pi Zero 2 W and Pi 5 have no headphone jack, so they'd need a USB speaker or USB audio adapter.
+**Picking a speaker.** A speaker plugged into the Pi (headphone jack or USB) rings even when your Wi-Fi or Home Assistant is down, because the Pi keeps its own copy of the alarm. A speaker in Home Assistant needs both to be working. I haven't tested the plugged-in option since I don't have a speaker for it. Also worth knowing: the Pi Zero 2 W and Pi 5 don't have a headphone jack, so you'd need a USB speaker or a USB audio adapter.
 
 ## How it fits together
 
@@ -32,99 +37,107 @@ This is the code from my video. I'm sharing it as-is: I'm not reviewing pull req
    └──> Home Assistant: time, and the optional speaker, lamp and calendar
 ```
 
-The knob talks to the Pi directly. Every request is signed with a pairing key the Pi makes when you install it, so other devices on your Wi-Fi can't control the Pi. Home Assistant isn't in between, so the alarm and meditations keep working when it's down.
+The knob talks to the Pi directly. Home Assistant isn't in the middle, so your alarm and meditations keep working if it goes down. Every message from the knob is signed with a pairing key the Pi makes during setup, so nothing else on your Wi-Fi can control the Pi.
 
 ## Setup
 
+There are three parts: the Pi, the knob, and one step in Home Assistant.
+
 ### 1. The Pi
 
-1. With [Raspberry Pi Imager](https://www.raspberrypi.com/software/), install **Raspberry Pi OS Lite** (64-bit, or 32-bit on older Pis). In its settings, set:
-   - the hostname to `bedroom-pi`
-   - your Wi-Fi and Wireless LAN country
-   - your time zone (the same one Home Assistant uses)
-   - SSH, so you can log in from your computer
-2. Log in (`ssh <your user>@bedroom-pi.local`) and run:
+Flash **Raspberry Pi OS Lite** with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (64-bit, or 32-bit on older Pis). In the Imager's settings, set:
 
-   ```sh
-   sudo apt install -y git
-   git clone https://github.com/rkeys/pi-and-dial.git
-   bash pi-and-dial/pi/install.sh
-   ```
+- the hostname to `bedroom-pi`
+- your Wi-Fi and Wireless LAN country
+- your time zone (match Home Assistant's)
+- SSH turned on, so you can log in from your computer
 
-   It installs everything, then asks a few questions: it pairs your headphones (have them ready in pairing mode) and asks whether a speaker is plugged into the Pi. At the end it shows the **pairing key**. Keep it for step 3.
-3. Copy an MP3 alarm sound to `~/alarm.mp3`, and your meditations to `~/Music`. From a Mac or Linux computer, for example:
+Then log in (`ssh <your user>@bedroom-pi.local`) and run:
 
-   ```sh
-   scp my-alarm.mp3 <your user>@bedroom-pi.local:alarm.mp3
-   rsync -av ~/Meditations/ <your user>@bedroom-pi.local:Music/
-   ```
+```sh
+sudo apt install -y git
+git clone https://github.com/rkeys/pi-and-dial.git
+bash pi-and-dial/pi/install.sh
+```
 
-   Titles and album art come from the files' tags. The first scan of a big folder takes a few minutes.
+The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you a **pairing key**. Hang on to it for step 3.
 
-AirPods tip: use a pair that isn't on your Apple ID (forget them on your iPhone first), or your iPhone and Mac will keep taking them back.
+Last thing on the Pi: copy over an MP3 for your alarm sound, plus your meditations. From a Mac, for example:
 
-More detail, including pairing headphones by hand: [pi/README.md](pi/README.md).
+```sh
+scp my-alarm.mp3 <your user>@bedroom-pi.local:alarm.mp3
+rsync -av ~/Meditations/ <your user>@bedroom-pi.local:Music/
+```
+
+Titles and album art come from the files themselves. If you're adding a lot, give the first scan a few minutes.
+
+If you're using AirPods, pick a pair that isn't on your Apple ID (forget them on your iPhone first). Otherwise your iPhone and Mac will keep stealing them back.
+
+Want more detail, or need to pair headphones by hand? It's all in [pi/README.md](pi/README.md).
 
 ### 2. The knob
 
-1. Open the install page, **https://rkeys.github.io/pi-and-dial/**, in Chrome or Edge on a computer.
-2. Plug in the knob with a USB-C data cable, click **Connect**, then **Install**.
-3. Enter your Wi-Fi name and password when it asks.
+1. Open **https://rkeys.github.io/pi-and-dial/** in Chrome or Edge on your computer.
+2. Plug in the knob with a USB-C cable that carries data (some only charge), click **Connect**, then **Install**.
+3. Type in your Wi-Fi name and password when it asks.
 
 ### 3. Home Assistant
 
-1. Within 15 minutes of the knob powering on, Home Assistant shows it under **Settings > Devices & services** as discovered. Click **Add**. (Missed it? Unplug the knob and plug it back in.)
-2. Open the knob's device page and paste the pairing key into **Pi pairing key**. The meditation list shows up on the knob within a few seconds.
-   - If it says "Pi not connected", change **Pi address** to the Pi's IP address. Run `hostname -I` on the Pi to find it.
-   - To see the key again, run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
+Within 15 minutes of the knob turning on, Home Assistant will find it. Go to **Settings > Devices & services**, and click **Add** on the knob. If you miss the window, unplug the knob and plug it back in.
 
-That's it for the basics. Turn the knob to the alarm page, set a time and click to turn it on.
+Open the knob's device page and paste your pairing key into **Pi pairing key**. Your meditations show up on the knob a few seconds later.
 
-### Optional extras
+If the knob says "Pi not connected", put the Pi's IP address in **Pi address** instead. You can find it by running `hostname -I` on the Pi. Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
 
-All of these are on the knob's device page in Home Assistant. The speaker and lamp also need one more setting: on **Settings > Devices & services > ESPHome**, click the knob's **Configure** and turn on **Allow the device to perform Home Assistant actions**.
+You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
-- **Play the alarm on a speaker in Home Assistant.** Put the speaker's entity ID in **Alarm speaker**, for example `media_player.bedroom_speaker`. It plays the Pi's `~/alarm.mp3` unless you put something else in **Alarm sound** (a URL, or any media ID that speaker can play).
-- **Toggle a lamp from the clock page.** Put a light or script in **Clock press**, for example `light.bedside_lamp`. A click on the clock page toggles it, even with the screen dark. Use a script to do more, like turning it on dim red.
-- **Calendar page.** Follow the steps at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob doesn't show a calendar page.
-- **Skip weekends** is on by default. It turns the alarm off on Friday at noon and back on Sunday at noon. You can still turn the alarm on over the weekend from the knob. Turn **Skip weekends** off if you want an alarm every day.
+### Extras
 
-The knob also fires `esphome.nightstand_alarm`, `esphome.nightstand_alarm_snooze`, `esphome.nightstand_alarm_resume` and `esphome.nightstand_alarm_off` events in Home Assistant, for your own automations (a sunrise light before the alarm, for example).
+These all live on the knob's device page in Home Assistant. For the speaker and the lamp, you also need to let the knob control things: go to **Settings > Devices & services > ESPHome**, click **Configure** on the knob, and turn on **Allow the device to perform Home Assistant actions**.
+
+**Play the alarm on a speaker in Home Assistant.** Put the speaker's entity ID in **Alarm speaker** (something like `media_player.bedroom_speaker`). It plays the MP3 you put on the Pi. To play something else, put a URL or the speaker's own media ID in **Alarm sound**.
+
+**Turn on a lamp from the clock.** Put a light or a script in **Clock press**, like `light.bedside_lamp`. Clicking the knob on the clock page toggles it, even with the screen off. A script lets you get fancier. Mine turns my bedside lamp on dim and red.
+
+**Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
+
+**Skip weekends** is on to start. Your alarm turns itself off Friday at noon and back on Sunday at noon. If you need an alarm every day, turn it off.
+
+And if you like building your own automations, the knob tells Home Assistant when the alarm goes off, snoozes, starts again and turns off (`esphome.nightstand_alarm`, `esphome.nightstand_alarm_snooze`, `esphome.nightstand_alarm_resume` and `esphome.nightstand_alarm_off`). I use the first one to fade my bedside light up like a sunrise.
 
 ## Using it
 
-Swipe left and right to change pages: volume (while a meditation plays), meditation, clock, alarm, calendar. The screen turns off a few seconds after you stop touching it; turning or touching the knob wakes it.
+Swipe left and right to move between pages. The screen goes dark a few seconds after you stop touching it, and a turn or a touch wakes it back up.
 
 | Page | Turn | Click |
 | --- | --- | --- |
-| Clock | Wakes the screen | Toggles the lamp (if set) |
-| Alarm | Changes the time by 5 minutes | Turns the alarm on or off |
-| Meditation | Picks a meditation | Plays, pauses or switches |
-| Volume | Changes the headphone volume | |
-| Calendar | Scrolls | |
+| Clock | Wakes the screen | Toggles your lamp, if you set one |
+| Alarm | Moves the time by 5 minutes | Turns the alarm on or off |
+| Meditation | Picks a meditation | Plays, pauses, or switches |
+| Volume (while one's playing) | Changes the headphone volume | |
+| Calendar (if you added it) | Scrolls | |
 
-While the alarm rings, any click snoozes and a double click turns it off for the day.
-
-The meditation list is shuffled into a new order each night at noon. Next and previous on your headphones skip between meditations.
+The meditation list gets shuffled into a new order every day at noon, so you're not always starting with the same one. The buttons on your headphones skip between them too.
 
 ## Updating
 
-- **Pi:** `cd ~/pi-and-dial && git pull && bash pi/install.sh`
-- **Knob:** when there's new firmware, Home Assistant offers it as an update on the knob's device page.
+On the Pi: `cd ~/pi-and-dial && git pull && bash pi/install.sh`
 
-## Troubleshooting
+On the knob: when there's new firmware, Home Assistant shows an update on the knob's device page. Click it.
 
-| On the knob | What to do |
+## If something's off
+
+| The knob says | Try this |
 | --- | --- |
-| "Add the pairing key" | The key in **Pi pairing key** doesn't match the Pi's. Paste it again from `install.sh --show-key`. |
-| "Pi not connected" | Check that the Pi is on (`systemctl --user status bedroom-pi` on the Pi), then try the Pi's IP address in **Pi address**. |
-| The clock shows `--:--` | The knob gets the time from Home Assistant. Check that it's connected there. |
-| A meditation won't play | The Pi only plays if the headphones connect. Take them out of the case, then try again. |
+| "Add the pairing key" | The key in **Pi pairing key** doesn't match the Pi's. Copy it again with `install.sh --show-key`. |
+| "Pi not connected" | Check the Pi is running (`systemctl --user status bedroom-pi` on the Pi), then try its IP address in **Pi address**. |
+| `--:--` instead of the time | The knob gets the time from Home Assistant, so make sure it's connected there. |
+| Nothing plays | The Pi won't play unless your headphones connect. Take them out of the case and try again. |
 
-## Security
+## About security
 
-The pairing key stops other devices on your Wi-Fi from controlling the Pi, and a captured request can't be replayed. The connection isn't encrypted, so someone already on your Wi-Fi could see which meditation is playing. Album art and the alarm sound are served without the key, so a speaker in Home Assistant can play the sound. Don't forward port 8080 on your router.
+The pairing key means other devices on your Wi-Fi can't control the Pi, and someone can't record a message from the knob and send it again later. The connection itself isn't encrypted, though, so someone already on your Wi-Fi could see which meditation is playing. Album art and the alarm sound don't need the key, so a speaker in Home Assistant can play the sound. Please don't open port 8080 on your router.
 
 ## License
 
-[MIT](LICENSE). The code comes with no warranty: use it at your own risk.
+[MIT](LICENSE). It comes with no warranty, so use it at your own risk.
