@@ -99,6 +99,8 @@ These all live on the knob's device page in Home Assistant. For the speaker and 
 
 **Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
 
+**Choose when the screen is bright.** The screen is brighter while the sun is up and dims at night. To pick your own rule, make a template binary sensor helper in Home Assistant called "Nightstand bright screen". Mine is on while the sun is up or a bedroom light is on. The knob follows it as soon as it exists.
+
 **Skip weekends** is on to start. Your alarm turns itself off Friday at noon and back on Sunday at noon. If you need an alarm every day, turn it off.
 
 And if you like building your own automations, the knob tells Home Assistant when the alarm goes off, snoozes, starts again and turns off (`esphome.nightstand_alarm`, `esphome.nightstand_alarm_snooze`, `esphome.nightstand_alarm_resume` and `esphome.nightstand_alarm_off`). I use the first one to fade my bedside light up like a sunrise.

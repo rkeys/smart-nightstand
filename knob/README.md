@@ -22,6 +22,8 @@ On the knob's device page in Home Assistant, under **Configuration**. They're sa
 
 The alarm time, alarm on/off switch, screen backlight and the dial also show up in Home Assistant.
 
+**Screen brightness:** 60% when it's bright in the room, 25% when it's dark. By default that follows the sun (`sun.sun`). If a `binary_sensor.nightstand_bright_screen` exists in Home Assistant, the knob follows that instead, and anything but `on` means dim.
+
 ## Other boards
 
 The alarm, meditation and Home Assistant parts work on any ESP32 that runs ESPHome. The screen, touch, dial and backlight sections (pins, display driver, and the page layout drawn for a 240×240 round screen) are written for this board. Another board would need those rewritten. That's untested.

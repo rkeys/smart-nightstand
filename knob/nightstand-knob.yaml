@@ -29,10 +29,6 @@ esphome:
       - lvgl.tileview.select:
           id: pages
           tile_id: tile_clock
-      # Start at 40% brightness. Changes from HA last until the next restart.
-      - light.turn_on:
-          id: backlight
-          brightness: 40%
       - script.execute: wake_screen
 
 esp32:
@@ -98,6 +94,24 @@ time:
 # Assistant (../home-assistant/nightstand_calendar.yaml). Without it, the
 # calendar page is hidden.
 text_sensor:
+  # Screen brightness: 60% when it's bright in the room, 25% when it's dark.
+  # By default, bright means the sun is up. To choose for yourself, make a
+  # template binary sensor helper in Home Assistant named "Nightstand bright
+  # screen" (binary_sensor.nightstand_bright_screen), for example "on while
+  # the sun is up or a bedroom light is on". Once it exists, the knob follows
+  # it instead, and anything but "on" means dim.
+  - platform: homeassistant
+    id: bright_screen
+    entity_id: binary_sensor.nightstand_bright_screen
+    internal: true
+    on_value:
+      - script.execute: set_brightness
+  - platform: homeassistant
+    id: sun_state
+    entity_id: sun.sun
+    internal: true
+    on_value:
+      - script.execute: set_brightness
   - platform: homeassistant
     id: cal_label
     entity_id: sensor.nightstand_agenda
@@ -483,6 +497,21 @@ script:
           call.set_time(m / 60, m % 60, 0);
           call.perform();
 
+  # Changes the brightness right away if the screen is on (see bright_screen)
+  - id: set_brightness
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: return id(screen_on);
+          then:
+            - light.turn_on:
+                id: backlight
+                brightness: !lambda |-
+                  bool bright = id(bright_screen).state.empty() ? id(sun_state).state == "above_horizon"
+                                                               : id(bright_screen).state == "on";
+                  return bright ? 0.6 : 0.25;
+
   # Turns the screen on, then off again after 5 seconds without input.
   # Running it again restarts the countdown.
   - id: wake_screen
@@ -497,7 +526,12 @@ script:
           else if (active == (lv_obj_t *) id(tile_vol)) id(current_page) = 4;
           else id(current_page) = 0;
           id(screen_on) = true;
-      - light.turn_on: backlight
+      - light.turn_on:
+          id: backlight
+          brightness: !lambda |-
+            bool bright = id(bright_screen).state.empty() ? id(sun_state).state == "above_horizon"
+                                                         : id(bright_screen).state == "on";
+            return bright ? 0.6 : 0.25;
       - delay: 5s
       - wait_until:   # stays on while the alarm rings
           lambda: return id(alarm_phase) != 1;
