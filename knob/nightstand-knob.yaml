@@ -1280,6 +1280,9 @@ sensor:
     # The knob keeps a running total of clicks, which never drops any.
     # Each change acts on the clicks since the last one, so a fast spin
     # ends in the right place. Starts from 0 at boot to match knob_last.
+    # The dial sometimes reports a burst of 7-20 false clicks in the middle
+    # of a real one. A hand can't turn more than 3 clicks between two checks
+    # (many times a second), so bigger jumps are ignored.
     restore_mode: ALWAYS_ZERO
     # With the screen on, turning changes the alarm on the alarm page,
     # scrolls the calendar page, steps through meditations on the meditation
@@ -1290,6 +1293,10 @@ sensor:
           int total = (int) x;
           id(knob_steps) = total - id(knob_last);
           id(knob_last) = total;
+          if (abs(id(knob_steps)) > 3) {
+            ESP_LOGW("knob", "Ignored a jump of %d clicks", id(knob_steps));
+            id(knob_steps) = 0;
+          }
       - if:
           condition:
             lambda: return id(knob_steps) != 0 && id(screen_on);
