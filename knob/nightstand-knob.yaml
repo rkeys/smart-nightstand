@@ -263,6 +263,15 @@ text:
     initial_value: ""
 
 globals:
+  # The dial's running total last time it changed, and the clicks since
+  - id: knob_last
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: knob_steps
+    type: int
+    restore_value: false
+    initial_value: "0"
   - id: ui_ready
     type: bool
     restore_value: false
@@ -1268,14 +1277,22 @@ sensor:
       mode:
         input: true
         pullup: true
+    # The knob keeps a running total of clicks, which never drops any.
+    # Each change acts on the clicks since the last one, so a fast spin
+    # ends in the right place. Starts from 0 at boot to match knob_last.
+    restore_mode: ALWAYS_ZERO
     # With the screen on, turning changes the alarm on the alarm page,
     # scrolls the calendar page, steps through meditations on the meditation
     # page, and changes the headphone volume on the volume page. Otherwise it
     # just wakes the screen.
-    on_clockwise:
+    on_value:
+      - lambda: |-
+          int total = (int) x;
+          id(knob_steps) = total - id(knob_last);
+          id(knob_last) = total;
       - if:
           condition:
-            lambda: return id(screen_on);
+            lambda: return id(knob_steps) != 0 && id(screen_on);
           then:
             - if:
                 condition:
@@ -1283,19 +1300,19 @@ sensor:
                 then:
                   - script.execute:
                       id: adjust_alarm
-                      delta: 5
+                      delta: !lambda return 5 * id(knob_steps);
             - if:
                 condition:
                   lambda: return id(current_page) == 2;
                 then:
-                  - lambda: lv_obj_scroll_by_bounded((lv_obj_t *) id(cal_list), 0, -36, LV_ANIM_ON);
+                  - lambda: lv_obj_scroll_by_bounded((lv_obj_t *) id(cal_list), 0, -36 * id(knob_steps), LV_ANIM_ON);
             - if:
                 condition:
                   lambda: return id(current_page) == 3 && !id(med_ids).empty();
                 then:
                   - lambda: |-
                       int n = id(med_ids).size();
-                      id(med_index) = ((id(med_index) + (1)) % n + n) % n;
+                      id(med_index) = ((id(med_index) + id(knob_steps)) % n + n) % n;
                   - script.execute: update_meditation
                   - script.execute: load_med_art
             # Volume page: about 2% per click, shown right away, sent throttled
@@ -1304,7 +1321,7 @@ sensor:
                   lambda: return id(current_page) == 4 && id(vol_known);
                 then:
                   - lambda: |-
-                      id(vol_level) = std::max(0, std::min(100, id(vol_level) + (2)));
+                      id(vol_level) = std::max(0, std::min(100, id(vol_level) + 2 * id(knob_steps)));
                       id(vol_last_turn_ms) = millis();
                   - script.execute: update_volume
                   - if:
@@ -1313,49 +1330,11 @@ sensor:
                       then:
                         - script.execute: send_volume
                   - script.execute: vol_final
-      - script.execute: wake_screen
-    on_anticlockwise:
       - if:
           condition:
-            lambda: return id(screen_on);
+            lambda: return id(knob_steps) != 0;
           then:
-            - if:
-                condition:
-                  lambda: return id(current_page) == 1;
-                then:
-                  - script.execute:
-                      id: adjust_alarm
-                      delta: -5
-            - if:
-                condition:
-                  lambda: return id(current_page) == 2;
-                then:
-                  - lambda: lv_obj_scroll_by_bounded((lv_obj_t *) id(cal_list), 0, 36, LV_ANIM_ON);
-            - if:
-                condition:
-                  lambda: return id(current_page) == 3 && !id(med_ids).empty();
-                then:
-                  - lambda: |-
-                      int n = id(med_ids).size();
-                      id(med_index) = ((id(med_index) + (-1)) % n + n) % n;
-                  - script.execute: update_meditation
-                  - script.execute: load_med_art
-            # Volume page: about 2% per click, shown right away, sent throttled
-            - if:
-                condition:
-                  lambda: return id(current_page) == 4 && id(vol_known);
-                then:
-                  - lambda: |-
-                      id(vol_level) = std::max(0, std::min(100, id(vol_level) + (-2)));
-                      id(vol_last_turn_ms) = millis();
-                  - script.execute: update_volume
-                  - if:
-                      condition:
-                        lambda: return millis() - id(vol_last_sent_ms) >= 150;
-                      then:
-                        - script.execute: send_volume
-                  - script.execute: vol_final
-      - script.execute: wake_screen
+            - script.execute: wake_screen
 
 binary_sensor:
   - platform: gpio
