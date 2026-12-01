@@ -1,0 +1,1723 @@
+# Nightstand knob: clock, alarm, meditations and calendar on an Elecrow
+# CrowPanel 1.28" rotary display (ESP32-S3, 240x240 round screen).
+#
+# The knob talks to the Bedroom Pi directly over the home network (see
+# ../pi/bedroom_pi.py). Home Assistant gives it the time and, if you set them
+# up, plays the alarm on a speaker, toggles a lamp and shows a calendar.
+#
+# Settings you change in Home Assistant, on the knob's device page:
+#   Pi address        where the Pi is (default bedroom-pi.local)
+#   Pi pairing key    from the Pi: bash install.sh --show-key
+#   Alarm speaker     optional: a media_player entity to play the alarm on
+#   Alarm sound       optional: what that speaker plays (default: the Pi's sound)
+#   Clock press       optional: a light or script a press on the clock page toggles
+#   Skip weekends     turns the alarm off Friday noon to Sunday noon
+
+esphome:
+  name: nightstand-knob
+  friendly_name: Nightstand Knob
+  on_boot:
+    priority: -100   # runs after everything else, including the screen, is set up
+    then:
+      - lambda: id(ui_ready) = true;
+      - script.execute: update_ui
+      - script.execute: update_clock
+      - script.execute: update_calendar
+      - script.execute: update_meditation
+      - script.execute: update_volume
+      - script.execute: layout_pages
+      - lvgl.tileview.select:
+          id: pages
+          tile_id: tile_clock
+      # Start at 40% brightness. Changes from HA last until the next restart.
+      - light.turn_on:
+          id: backlight
+          brightness: 40%
+      - script.execute: wake_screen
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+logger:
+
+# Home Assistant sets the encryption key when you add the knob. It can only
+# be set in the first 15 minutes after the knob powers on; after that,
+# unplug the knob and plug it back in.
+api:
+  encryption:
+
+provisioning:
+  timeout: 15min
+
+# No firmware updates over the network in this file, so nobody on your
+# Wi-Fi can replace the firmware. The install page's firmware updates from
+# GitHub (nightstand-knob.factory.yaml). If you build your own version in
+# the ESPHome Device Builder, add an "ota:" block with your own key there.
+
+# Wi-Fi is set from the install page in the browser. If the knob can't
+# connect, it starts its own "Nightstand Knob" network for 15 minutes after
+# powering on, to set it from a phone.
+wifi:
+  ap:
+
+captive_portal:
+
+# Clock synced from HA, needed for the alarm to know when to go off
+time:
+  - platform: homeassistant
+    id: ha_time
+    on_time:
+      - seconds: 0
+        then:
+          - script.execute: update_clock
+      # New meditation order for the night, starting from its first one.
+      # Noon is also when weekends start and end.
+      - hours: 12
+        minutes: 0
+        seconds: 0
+        then:
+          - script.execute:
+              id: build_med_list
+              new_night: true
+          - script.execute: check_weekend
+    on_time_sync:
+      - script.execute: update_clock
+      - script.execute: check_weekend
+      - script.execute:   # the shuffle needs the date, which arrives with the time
+          id: build_med_list
+          new_night: false
+
+# Optional calendar, from the "Nightstand agenda" template sensor in Home
+# Assistant (../home-assistant/nightstand_calendar.yaml). Without it, the
+# calendar page is hidden.
+text_sensor:
+  - platform: homeassistant
+    id: cal_label
+    entity_id: sensor.nightstand_agenda
+    attribute: label
+    internal: true
+    on_value:
+      - script.execute: update_calendar
+      - script.execute: layout_pages
+  - platform: homeassistant
+    id: cal_date
+    entity_id: sensor.nightstand_agenda
+    attribute: date
+    internal: true
+    on_value:
+      - script.execute: update_calendar
+  - platform: homeassistant
+    id: cal_events
+    entity_id: sensor.nightstand_agenda
+    attribute: events
+    internal: true
+    on_value:
+      - script.execute: update_calendar
+
+  # Meditations from the Pi, filled in by poll_pi and fetch_med_list.
+  # Each changes only when the Pi reports something new.
+  # med_items: one "id|title" line per meditation, sorted by title.
+  - platform: template
+    id: med_items
+    internal: true
+    update_interval: never
+    on_value:
+      - script.execute:
+          id: build_med_list
+          new_night: false
+  # Album art address with {id} in place of the meditation's ID
+  - platform: template
+    id: med_art_url
+    internal: true
+    update_interval: never
+    on_value:
+      - script.execute: load_med_art
+  # playing, paused, stopped, or connecting (to the headphones)
+  - platform: template
+    id: med_state
+    internal: true
+    update_interval: never
+    on_value:
+      - script.execute: update_meditation
+      - script.execute: check_volume_page
+      # Restart the screen timeout on the meditation page, so it stays on
+      # while connecting and goes dark a few seconds after playing starts
+      - if:
+          condition:
+            lambda: return id(screen_on) && id(current_page) == 3;
+          then:
+            - script.execute: wake_screen
+  # Headphone volume in percent, or None when they aren't connected
+  - platform: template
+    id: med_volume
+    internal: true
+    update_interval: never
+    on_value:
+      - lambda: |-
+          bool known = !x.empty() && x[0] >= '0' && x[0] <= '9';
+          id(vol_known) = known;
+          // Follow the Pi's value unless the dial was turned just now
+          if (known && millis() - id(vol_last_turn_ms) > 1500)
+            id(vol_level) = std::max(0, std::min(100, (int) atof(x.c_str())));
+      - script.execute: update_volume
+      - script.execute: check_volume_page
+  # ID of the meditation the Pi has loaded, or None
+  - platform: template
+    id: med_playing_id
+    internal: true
+    update_interval: never
+    on_value:
+      # Show whatever the Pi has loaded, wherever it was started from
+      - lambda: |-
+          for (int i = 0; i < (int) id(med_ids).size(); i++)
+            if (id(med_ids)[i] == x) id(med_index) = i;
+          // A different meditation started (for example skipped from the
+          // headphones). Not the first value after a restart, and not during
+          // the alarm.
+          bool started = id(med_playing_seen) && !x.empty() && x != "None" &&
+                         x != id(med_last_playing) && id(alarm_phase) == 0;
+          id(med_last_playing) = x;
+          id(med_playing_seen) = true;
+          id(med_show_new) = started;
+      - script.execute: update_meditation
+      - script.execute: load_med_art
+      # Briefly light up on the meditation page to show it
+      - if:
+          condition:
+            lambda: return id(med_show_new);
+          then:
+            - lvgl.tileview.select:
+                id: pages
+                tile_id: tile_med
+            - script.execute: wake_screen
+
+# Settings, on the knob's device page in Home Assistant. Saved on the knob.
+text:
+  - platform: template
+    id: pi_address
+    name: "Pi address"
+    icon: mdi:raspberry-pi
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: "bedroom-pi.local"
+  - platform: template
+    id: pi_key
+    name: "Pi pairing key"
+    icon: mdi:key
+    entity_category: config
+    mode: password
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    on_value:
+      - lambda: id(pi_auth_failed) = false;
+  - platform: template
+    id: alarm_speaker
+    name: "Alarm speaker"
+    icon: mdi:speaker
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+  - platform: template
+    id: alarm_sound
+    name: "Alarm sound"
+    icon: mdi:music-note
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+  - platform: template
+    id: clock_press
+    name: "Clock press"
+    icon: mdi:lightbulb-night
+    entity_category: config
+    mode: text
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+
+globals:
+  - id: ui_ready
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  # Whether the screen is awake. Kept separately from the backlight because
+  # the backlight still counts as on while it fades out.
+  - id: screen_on
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  # Ringing and snooze: alarm_phase is 0 when idle, 1 while ringing and
+  # 2 while snoozed. snooze_count is how many snoozes this morning has used.
+  - id: alarm_phase
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snooze_count
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snooze_minutes   # length of the current snooze
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: snooze_until   # minute of the day the current snooze ends
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: last_press_ms   # when the knob was last pressed, to spot double clicks
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: press_gap_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: "100000"
+  - id: press_for_alarm   # this press snoozed or stopped the alarm
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  # Volume page: whether it's shown, the level on screen (changed by the
+  # dial right away), and what was last sent to the Pi
+  - id: vol_available
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: vol_known   # false while the headphones aren't connected
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: vol_level
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: vol_sent
+    type: int
+    restore_value: false
+    initial_value: "-1"
+  - id: vol_last_turn_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: vol_last_sent_ms
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: current_page   # 0 clock, 1 alarm, 2 calendar, 3 meditation, 4 volume
+    type: int
+    restore_value: false
+    initial_value: "0"
+  # Meditation list from the Pi, and which one is on screen
+  - id: med_ids
+    type: std::vector<std::string>
+    restore_value: false
+  - id: med_titles
+    type: std::vector<std::string>
+    restore_value: false
+  - id: med_index
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: med_art_id   # meditation whose art was last requested, to skip re-downloading
+    type: std::string
+    restore_value: false
+  - id: med_art_shown   # meditation whose art is in the image now
+    type: std::string
+    restore_value: false
+  # The meditation the Pi last reported, to light up when it changes
+  - id: med_last_playing
+    type: std::string
+    restore_value: false
+  - id: med_playing_seen   # false until the first report after a restart
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: med_show_new
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  # Talking to the Pi: the list version last fetched (empty until the first
+  # list arrives), whether a request is out, and whether the Pi refused the
+  # pairing key
+  - id: med_list_version
+    type: std::string
+    restore_value: false
+  - id: pi_polling
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: pi_poll_started
+    type: uint32_t
+    restore_value: false
+    initial_value: "0"
+  - id: pi_listing
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  - id: pi_auth_failed
+    type: bool
+    restore_value: false
+    initial_value: "false"
+  # Address of the Pi's alarm sound, for a speaker in Home Assistant
+  - id: pi_sound_url
+    type: std::string
+    restore_value: false
+  # Skip weekends: the Friday (days since 1970) of the last weekend handled,
+  # and whether that weekend turned the alarm off. Kept through restarts.
+  - id: weekend_handled
+    type: int
+    restore_value: true
+    initial_value: "0"
+  - id: weekend_turned_off
+    type: bool
+    restore_value: true
+    initial_value: "false"
+
+datetime:
+  - platform: template
+    id: alarm_time
+    name: "Alarm Time"
+    type: time
+    optimistic: true
+    restore_value: true
+    initial_value: "07:00:00"
+    time_id: ha_time
+    on_value:
+      - script.execute: update_ui
+      - script.execute: send_alarm
+    on_time:
+      - if:
+          condition:
+            switch.is_on: alarm_enabled
+          then:
+            - lambda: |-
+                id(alarm_phase) = 1;
+                id(snooze_count) = 0;
+            # For your own automations, for example a sunrise light
+            - homeassistant.event:
+                event: esphome.nightstand_alarm
+            # Backup for the Pi's own timer; it rings once either way
+            - script.execute:
+                id: pi_post
+                path: "/alarm/ring"
+                payload: '{"scheduled": true}'
+            - script.execute: ring_start
+
+switch:
+  - platform: template
+    id: alarm_enabled
+    name: "Alarm Enabled"
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - script.execute: update_ui
+      - script.execute: send_alarm
+    on_turn_off:
+      - script.execute: update_ui
+      - script.execute: send_alarm
+      - if:
+          condition:
+            lambda: return id(alarm_phase) != 0;
+          then:
+            - script.execute: alarm_off
+  # Turns the alarm off on Friday at noon and back on Sunday at noon (see
+  # check_weekend). Turning the alarm on over the weekend still works.
+  - platform: template
+    id: skip_weekends
+    name: "Skip weekends"
+    icon: mdi:calendar-weekend
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - script.execute: check_weekend
+    on_turn_off:
+      # Put back an alarm this weekend turned off
+      - if:
+          condition:
+            lambda: return id(weekend_turned_off);
+          then:
+            - lambda: id(weekend_turned_off) = false;
+            - switch.turn_on: alarm_enabled
+  - platform: gpio
+    pin: GPIO1
+    id: power_en_1
+    restore_mode: ALWAYS_ON
+    internal: true
+  - platform: gpio
+    pin: GPIO2
+    id: power_en_2
+    restore_mode: ALWAYS_ON
+    internal: true
+  - platform: gpio
+    # Power indicator LED, kept off on a nightstand. It lights when the pin
+    # is low, so the pin is inverted.
+    pin:
+      number: GPIO40
+      inverted: true
+    id: power_light
+    restore_mode: ALWAYS_OFF
+    internal: true
+
+script:
+  - id: adjust_alarm
+    parameters:
+      delta: int
+    then:
+      - lambda: |-
+          int m = id(alarm_time).hour * 60 + id(alarm_time).minute + delta;
+          m = ((m % 1440) + 1440) % 1440;  // wrap around midnight
+          auto call = id(alarm_time).make_call();
+          call.set_time(m / 60, m % 60, 0);
+          call.perform();
+
+  # Turns the screen on, then off again after 5 seconds without input.
+  # Running it again restarts the countdown.
+  - id: wake_screen
+    mode: restart
+    then:
+      - script.stop: return_home
+      - lambda: |-
+          lv_obj_t *active = lv_tileview_get_tile_active((lv_obj_t *) id(pages));
+          if (active == (lv_obj_t *) id(tile_alarm)) id(current_page) = 1;
+          else if (active == (lv_obj_t *) id(tile_calendar)) id(current_page) = 2;
+          else if (active == (lv_obj_t *) id(tile_med)) id(current_page) = 3;
+          else if (active == (lv_obj_t *) id(tile_vol)) id(current_page) = 4;
+          else id(current_page) = 0;
+          id(screen_on) = true;
+      - light.turn_on: backlight
+      - delay: 5s
+      - wait_until:   # stays on while the alarm rings
+          lambda: return id(alarm_phase) != 1;
+      # On the meditation page, stays on while the headphones connect, up to
+      # 30 seconds in all. When it starts playing, the screen goes dark 5
+      # seconds later as usual (med_state restarts this script).
+      - wait_until:
+          condition:
+            lambda: return !(id(current_page) == 3 && id(med_state).state == "connecting");
+          timeout: 25s
+      - lambda: id(screen_on) = false;
+      - light.turn_off: backlight
+      - script.execute: return_home
+
+  # Shows the clock page with the screen on while the alarm rings, and plays
+  # it on the speaker in Home Assistant if one is set. If nobody snoozes or
+  # stops it within 10 minutes, it's turned off. That matches the Pi's
+  # max_minutes, so the Pi, the speaker and the screen all stop together.
+  - id: ring_start
+    then:
+      - lvgl.tileview.select:
+          id: pages
+          tile_id: tile_clock
+      - script.execute: update_ui
+      - script.execute: wake_screen
+      - script.execute: ring_timeout
+      - script.execute: speaker_play
+
+  # The alarm on a speaker in Home Assistant: "Alarm sound", or the Pi's
+  # alarm sound if that's empty. Needs "Allow the device to perform Home
+  # Assistant actions" turned on for the knob.
+  - id: speaker_play
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return !id(alarm_speaker).state.empty() &&
+                     !(id(alarm_sound).state.empty() && id(pi_sound_url).empty());
+          then:
+            - homeassistant.action:
+                action: media_player.play_media
+                data:
+                  entity_id: !lambda return id(alarm_speaker).state;
+                  media_content_id: !lambda |-
+                    return id(alarm_sound).state.empty() ? id(pi_sound_url) : id(alarm_sound).state;
+                  media_content_type: music
+  - id: speaker_stop
+    then:
+      - if:
+          condition:
+            lambda: return !id(alarm_speaker).state.empty();
+          then:
+            - homeassistant.action:
+                action: media_player.media_stop
+                data:
+                  entity_id: !lambda return id(alarm_speaker).state;
+  - id: ring_timeout
+    mode: restart
+    then:
+      - delay: 10min
+      - if:
+          condition:
+            lambda: return id(alarm_phase) == 1;
+          then:
+            - script.execute: alarm_off
+
+  # Stops the ringing for the next snooze: 10, 5, 2, then 1 minute.
+  - id: alarm_snooze
+    then:
+      - script.stop: ring_timeout
+      - script.execute:
+          id: pi_post
+          path: "/alarm/stop"
+          payload: "{}"
+      - script.execute: speaker_stop
+      - lambda: |-
+          static const int lengths[] = {10, 5, 2, 1};
+          id(snooze_minutes) = lengths[std::min(id(snooze_count), 3)];
+          id(snooze_count) += 1;
+          id(alarm_phase) = 2;
+          auto now = id(ha_time).now();
+          int start = now.is_valid() ? now.hour * 60 + now.minute : 0;
+          id(snooze_until) = (start + id(snooze_minutes)) % 1440;
+      - homeassistant.event:
+          event: esphome.nightstand_alarm_snooze
+          data:
+            minutes: !lambda return to_string(id(snooze_minutes));
+      - script.execute: update_ui
+      - script.execute: wake_screen
+      - script.execute: snooze_timer
+  - id: snooze_timer
+    mode: restart
+    then:
+      - delay: !lambda return id(snooze_minutes) * 60000;
+      - lambda: id(alarm_phase) = 1;
+      - homeassistant.event:
+          event: esphome.nightstand_alarm_resume
+      - script.execute:
+          id: pi_post
+          path: "/alarm/ring"
+          payload: "{}"
+      - script.execute: ring_start
+
+  # Ends the ringing or snooze for the day. The alarm stays set for tomorrow.
+  - id: alarm_off
+    then:
+      - script.stop: snooze_timer
+      - script.stop: ring_timeout
+      - script.execute:
+          id: pi_post
+          path: "/alarm/stop"
+          payload: "{}"
+      - script.execute: speaker_stop
+      - lambda: |-
+          id(alarm_phase) = 0;
+          id(snooze_count) = 0;
+      - homeassistant.event:
+          event: esphome.nightstand_alarm_off
+      - script.execute: update_ui
+      - script.execute: wake_screen
+
+  # After the screen has been off for 2 minutes, go back to the clock page
+  # with the calendar scrolled to the top. Waking the screen cancels this.
+  - id: return_home
+    mode: restart
+    then:
+      - delay: 2min
+      - lvgl.tileview.select:
+          id: pages
+          tile_id: tile_clock
+      - lambda: lv_obj_scroll_to_y((lv_obj_t *) id(cal_list), 0, LV_ANIM_OFF);
+
+  # --- Talking to the Pi ----------------------------------------------------
+  # Every request is signed with the pairing key (see ../pi/bedroom_pi.py).
+  # Nothing is sent until the knob knows the time and has a key.
+
+  # Sends a command. path is for example "/meditation"; payload is JSON.
+  - id: pi_post
+    mode: queued
+    max_runs: 20
+    parameters:
+      path: string
+      payload: string
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return id(ha_time).now().is_valid() && !id(pi_key).state.empty() &&
+                     !id(pi_address).state.empty();
+          then:
+            - http_request.post:
+                url: !lambda |-
+                  // ?ts=<unix time>&sig=<HMAC-SHA256(key, "ts\nMETHOD\npath\nbody")>
+                  std::string host = id(pi_address).state;
+                  if (host.find(':') == std::string::npos) host += ":8080";
+                  std::string ts = std::to_string((long long) id(ha_time).now().timestamp);
+                  std::string message = ts + "\nPOST\n" + path + "\n" + payload;
+                  esphome::hmac_sha256::HmacSHA256 mac;
+                  mac.init(id(pi_key).state);
+                  mac.add(message.c_str(), message.size());
+                  mac.calculate();
+                  char sig[65];
+                  mac.get_hex(sig);
+                  return "http://" + host + path + "?ts=" + ts + "&sig=" + sig;
+                body: !lambda return payload;
+                request_headers:
+                  Content-Type: application/json
+
+  # Sends the alarm time and on/off state. Also runs every minute, so the Pi
+  # catches up after a restart or a missed change.
+  - id: send_alarm
+    mode: queued
+    max_runs: 3
+    then:
+      - script.execute:
+          id: pi_post
+          path: "/alarm"
+          payload: !lambda |-
+            return str_sprintf("{\"time\": \"%02d:%02d:%02d\", \"enabled\": %s}",
+                               id(alarm_time).hour, id(alarm_time).minute, id(alarm_time).second,
+                               id(alarm_enabled).state ? "true" : "false");
+
+  # Asks the Pi what's playing, the headphone volume, and whether the
+  # meditation list changed. Runs every 2 seconds.
+  - id: poll_pi
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: |-
+              // One at a time, unless the last one never finished
+              if (id(pi_polling) && millis() - id(pi_poll_started) < 15000) return false;
+              return id(ha_time).now().is_valid() && !id(pi_key).state.empty() &&
+                     !id(pi_address).state.empty();
+          then:
+            - lambda: |-
+                id(pi_polling) = true;
+                id(pi_poll_started) = millis();
+            - http_request.get:
+                url: !lambda |-
+                  // ?ts=<unix time>&sig=<HMAC-SHA256(key, "ts\nMETHOD\npath\nbody")>
+                  std::string host = id(pi_address).state;
+                  if (host.find(':') == std::string::npos) host += ":8080";
+                  std::string ts = std::to_string((long long) id(ha_time).now().timestamp);
+                  std::string message = ts + "\nGET\n" + std::string("/status") + "\n" + std::string("");
+                  esphome::hmac_sha256::HmacSHA256 mac;
+                  mac.init(id(pi_key).state);
+                  mac.add(message.c_str(), message.size());
+                  mac.calculate();
+                  char sig[65];
+                  mac.get_hex(sig);
+                  return "http://" + host + std::string("/status") + "?ts=" + ts + "&sig=" + sig;
+                capture_response: true
+                max_response_buffer_size: 2kB
+                on_response:
+                  then:
+                    - lambda: |-
+                        id(pi_polling) = false;
+                        bool refused = response->status_code == 401;
+                        if (refused != id(pi_auth_failed)) {
+                          id(pi_auth_failed) = refused;
+                          id(update_meditation).execute();
+                        }
+                        if (response->status_code != 200) return;
+                        json::parse_json(body, [](JsonObject root) -> bool {
+                          auto text = [](JsonVariant v, const char *none) {
+                            return v.isNull() ? std::string(none) : v.as<std::string>();
+                          };
+                          JsonObject m = root["meditation"];
+                          std::string volume = m["volume"].isNull() ? std::string("None")
+                                                                     : std::to_string(m["volume"].as<int>());
+                          std::string playing = text(m["id"], "None");
+                          std::string state = text(m["state"], "stopped");
+                          id(pi_sound_url) = text(root["sound_url"], "");
+                          // Volume first: the state's handlers read it
+                          if (id(med_volume).state != volume) id(med_volume).publish_state(volume);
+                          if (id(med_playing_id).state != playing) id(med_playing_id).publish_state(playing);
+                          if (id(med_state).state != state) id(med_state).publish_state(state);
+                          if (text(root["list"], "") != id(med_list_version)) id(fetch_med_list).execute();
+                          return true;
+                        });
+                on_error:
+                  then:
+                    - lambda: id(pi_polling) = false;
+
+  # Gets the meditation list (one "id|title" line each) and where the album
+  # art is. Runs when the Pi says the list changed.
+  - id: fetch_med_list
+    mode: single
+    then:
+      - if:
+          condition:
+            lambda: |-
+              if (id(pi_listing)) return false;
+              return id(ha_time).now().is_valid() && !id(pi_key).state.empty() &&
+                     !id(pi_address).state.empty();
+          then:
+            - lambda: id(pi_listing) = true;
+            - http_request.get:
+                url: !lambda |-
+                  // ?ts=<unix time>&sig=<HMAC-SHA256(key, "ts\nMETHOD\npath\nbody")>
+                  std::string host = id(pi_address).state;
+                  if (host.find(':') == std::string::npos) host += ":8080";
+                  std::string ts = std::to_string((long long) id(ha_time).now().timestamp);
+                  std::string message = ts + "\nGET\n" + std::string("/meditations") + "\n" + std::string("");
+                  esphome::hmac_sha256::HmacSHA256 mac;
+                  mac.init(id(pi_key).state);
+                  mac.add(message.c_str(), message.size());
+                  mac.calculate();
+                  char sig[65];
+                  mac.get_hex(sig);
+                  return "http://" + host + std::string("/meditations") + "?ts=" + ts + "&sig=" + sig;
+                capture_response: true
+                max_response_buffer_size: 32kB
+                on_response:
+                  then:
+                    - lambda: |-
+                        id(pi_listing) = false;
+                        if (response->status_code != 200) return;
+                        json::parse_json(body, [](JsonObject root) -> bool {
+                          std::string items = root["items"] | "";
+                          std::string art = root["art_url"] | "";
+                          id(med_list_version) = root["version"] | "";
+                          if (id(med_art_url).state != art) id(med_art_url).publish_state(art);
+                          if (id(med_items).state != items) id(med_items).publish_state(items);
+                          else id(update_meditation).execute();   // "Pi not connected" goes away
+                          return true;
+                        });
+                on_error:
+                  then:
+                    - lambda: id(pi_listing) = false;
+
+  # Skip weekends: turns the alarm off on Friday at noon (if it's on) and
+  # back on Sunday at noon (if this turned it off). Runs at noon and when the
+  # clock syncs after a restart, so a noon missed while the knob was off is
+  # caught up. Each weekend is handled once, so an alarm you turn on over the
+  # weekend stays on. If the alarm was already off on Friday, it stays off.
+  - id: check_weekend
+    mode: queued
+    then:
+      - lambda: |-
+          auto now = id(ha_time).now();
+          if (!now.is_valid() || !id(skip_weekends).state) return;
+          // Today as days since 1970
+          int y = now.year, m = now.month, d = now.day_of_month;
+          y -= m <= 2;
+          int era = y / 400;
+          int yoe = y - era * 400;
+          int doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+          int today = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+          // Days since the weekend started on Friday at noon (day_of_week:
+          // 1 is Sunday, 6 is Friday)
+          int since_friday = (now.day_of_week - 6 + 7) % 7;
+          if (since_friday == 0 && now.hour < 12) since_friday = 7;
+          int friday = today - since_friday;
+          bool in_weekend = since_friday < 2 || (since_friday == 2 && now.hour < 12);
+          if (in_weekend && id(weekend_handled) != friday) {
+            id(weekend_handled) = friday;
+            id(weekend_turned_off) = id(alarm_enabled).state;
+            if (id(alarm_enabled).state) id(alarm_enabled).turn_off();
+          } else if (!in_weekend && id(weekend_turned_off)) {
+            id(weekend_turned_off) = false;
+            id(alarm_enabled).turn_on();
+          }
+
+  # Redraws the clock page from the current time
+  - id: update_clock
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: return id(ui_ready);
+          then:
+            - lvgl.label.update:
+                id: lbl_clock_time
+                text: !lambda |-
+                  auto now = id(ha_time).now();
+                  if (!now.is_valid()) return std::string("--:--");
+                  int h = now.hour % 12;
+                  if (h == 0) h = 12;
+                  return str_sprintf("%d:%02d", h, now.minute);
+            - lvgl.label.update:
+                id: lbl_clock_ampm
+                text: !lambda |-
+                  auto now = id(ha_time).now();
+                  if (!now.is_valid()) return std::string("");
+                  return std::string(now.hour < 12 ? "AM" : "PM");
+
+  # Rebuilds the calendar page. Each line of cal_events is "time|name",
+  # all-day events first, already sorted by HA.
+  - id: update_calendar
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: return id(ui_ready);
+          then:
+            - lambda: |-
+                lv_obj_t *list = (lv_obj_t *) id(cal_list);
+                lv_obj_clean(list);
+                const int row_h = 44;  // time line + name line + spacing
+
+                std::string label = id(cal_label).state;
+                std::string events = id(cal_events).state;
+                int count = 0;
+                size_t pos = 0;
+                while (pos < events.size()) {
+                  size_t nl = events.find('\n', pos);
+                  if (nl == std::string::npos) nl = events.size();
+                  std::string line = events.substr(pos, nl - pos);
+                  pos = nl + 1;
+                  size_t bar = line.find('|');
+                  if (bar == std::string::npos) continue;
+
+                  lv_obj_t *row = lv_obj_create(list);
+                  lv_obj_remove_style_all(row);
+                  lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
+                  lv_obj_set_pos(row, 0, count * row_h);
+                  lv_obj_set_size(row, lv_pct(100), row_h);
+                  if (count > 0) {
+                    lv_obj_set_style_border_side(row, LV_BORDER_SIDE_TOP, 0);
+                    lv_obj_set_style_border_width(row, 1, 0);
+                    lv_obj_set_style_border_color(row, lv_color_hex(0x2E2A24), 0);
+                  }
+
+                  std::string when = line.substr(0, bar);
+                  lv_obj_t *t = lv_label_create(row);
+                  lv_label_set_text(t, when.c_str());
+                  lv_obj_set_style_text_font(t, &lv_font_montserrat_12, 0);
+                  lv_obj_set_style_text_color(t, lv_color_hex(when == "All day" ? 0x6B7A56 : 0x9A8C76), 0);
+                  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 5);
+
+                  lv_obj_t *n = lv_label_create(row);
+                  lv_label_set_text(n, line.substr(bar + 1).c_str());
+                  lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
+                  lv_obj_set_width(n, lv_pct(100));
+                  lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
+                  lv_obj_set_style_text_font(n, id(font_text_16), 0);
+                  lv_obj_set_style_text_color(n, lv_color_hex(0xD9C7A7), 0);
+                  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, 21);
+                  count++;
+                }
+
+                // Header: TODAY or TOMORROW, and the date
+                lv_label_set_text((lv_obj_t *) id(lbl_cal_kind), label.c_str());
+                lv_label_set_text((lv_obj_t *) id(lbl_cal_date), id(cal_date).state.c_str());
+
+                // Empty state replaces the header and list
+                std::string when_word = label;
+                for (auto &c : when_word) c = tolower(c);
+                std::string msg = when_word.empty() ? "Calendar not loaded" : "No events " + when_word;
+                lv_label_set_text((lv_obj_t *) id(lbl_cal_empty), msg.c_str());
+                lv_obj_t *header_and_list[] = {(lv_obj_t *) id(lbl_cal_kind), (lv_obj_t *) id(lbl_cal_date), list};
+                lv_obj_t *empty = (lv_obj_t *) id(lbl_cal_empty);
+                for (auto *o : header_and_list) {
+                  if (count == 0) lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+                  else lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+                }
+                if (count == 0) lv_obj_remove_flag(empty, LV_OBJ_FLAG_HIDDEN);
+                else lv_obj_add_flag(empty, LV_OBJ_FLAG_HIDDEN);
+
+  # Builds the meditation list from the Pi's "id|title" lines, shuffled.
+  # The shuffle is seeded with the date, counting days from noon to noon,
+  # so the order is new each night and stays the same through the night
+  # (also across midnight and restarts). new_night starts at the first
+  # meditation; otherwise the one on screen stays selected.
+  - id: build_med_list
+    mode: queued
+    parameters:
+      new_night: bool
+    then:
+      - lambda: |-
+          std::string selected = (!new_night && id(med_index) < (int) id(med_ids).size()) ? id(med_ids)[id(med_index)] : "";
+
+          std::vector<std::string> ids, titles;
+          const std::string &items = id(med_items).state;
+          size_t pos = 0;
+          while (pos < items.size()) {
+            size_t nl = items.find('\n', pos);
+            if (nl == std::string::npos) nl = items.size();
+            std::string line = items.substr(pos, nl - pos);
+            pos = nl + 1;
+            size_t bar = line.find('|');
+            if (bar == std::string::npos) continue;
+            ids.push_back(line.substr(0, bar));
+            titles.push_back(line.substr(bar + 1));
+          }
+
+          // Seed: days since 1970 for the local date, minus one before noon
+          uint32_t seed = 1;
+          auto now = id(ha_time).now();
+          if (now.is_valid()) {
+            int y = now.year, m = now.month, d = now.day_of_month;
+            y -= m <= 2;
+            int era = y / 400;
+            int yoe = y - era * 400;
+            int doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
+            int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+            int days = era * 146097 + doe - 719468;
+            if (now.hour < 12) days -= 1;
+            seed = (uint32_t) days * 2654435761u + 1;
+          }
+
+          // Fisher-Yates shuffle with a small xorshift generator
+          for (int i = (int) ids.size() - 1; i > 0; i--) {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            int j = seed % (i + 1);
+            std::swap(ids[i], ids[j]);
+            std::swap(titles[i], titles[j]);
+          }
+
+          id(med_ids) = ids;
+          id(med_titles) = titles;
+          id(med_index) = 0;
+          for (int i = 0; i < (int) ids.size(); i++)
+            if (ids[i] == selected) id(med_index) = i;
+      - script.execute: update_meditation
+      - script.execute: load_med_art
+
+  # Places the pages left to right: volume (only while a meditation is
+  # playing or paused), meditation, clock, alarm, calendar (only with a
+  # calendar set up in Home Assistant). LVGL can't drop a page from the row,
+  # so a hidden page is moved far off to the side and the others shift over.
+  # If the volume page goes away while it's showing, the meditation page
+  # takes its place.
+  - id: layout_pages
+    mode: queued
+    then:
+      - lambda: |-
+          lv_obj_t *tv = (lv_obj_t *) id(pages);
+          lv_obj_t *vol = (lv_obj_t *) id(tile_vol);
+          lv_obj_t *active = lv_tileview_get_tile_active(tv);
+          lv_obj_update_layout(tv);   // make sure the page width is known
+          int w = lv_obj_get_content_width(tv);
+          if (w <= 0) w = 240;
+          if (id(vol_available)) {
+            lv_obj_remove_flag(vol, LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_add_flag(vol, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_pos(vol, -20 * w, 0);
+            if (active == vol) {
+              active = (lv_obj_t *) id(tile_med);
+              id(current_page) = 3;   // so the dial stops changing the volume
+            }
+          }
+          lv_obj_t *cal = (lv_obj_t *) id(tile_calendar);
+          bool cal_available = !id(cal_label).state.empty();
+          if (cal_available) {
+            lv_obj_remove_flag(cal, LV_OBJ_FLAG_HIDDEN);
+          } else {
+            lv_obj_add_flag(cal, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_pos(cal, -40 * w, 0);
+            if (active == cal) active = (lv_obj_t *) id(tile_clock);
+          }
+          lv_obj_t *order[] = {vol, (lv_obj_t *) id(tile_med), (lv_obj_t *) id(tile_clock),
+                               (lv_obj_t *) id(tile_alarm), cal};
+          int col = 0;
+          for (auto *tile : order) {
+            if (tile == vol && !id(vol_available)) continue;
+            if (tile == cal && !cal_available) continue;
+            lv_obj_set_pos(tile, col * w, 0);
+            col++;
+          }
+          lv_obj_update_layout(tv);
+          if (active != nullptr) lv_tileview_set_tile(tv, active, LV_ANIM_OFF);
+
+  # The volume page exists only while a meditation is playing or paused and
+  # the headphones are connected (the Pi reports a volume). Re-lays out the
+  # pages when that changes.
+  - id: check_volume_page
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: |-
+              const std::string &state = id(med_state).state;
+              bool available = (state == "playing" || state == "paused") && id(vol_known);
+              if (available == id(vol_available)) return false;
+              id(vol_available) = available;
+              return true;
+          then:
+            - script.execute: layout_pages
+
+  # Redraws the volume page from the local level
+  - id: update_volume
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: return id(ui_ready);
+          then:
+            - lambda: |-
+                lv_obj_t *num = (lv_obj_t *) id(lbl_vol_level);
+                // The page is hidden while the volume isn't known
+                if (!id(vol_known)) return;
+                lv_label_set_text(num, to_string(id(vol_level)).c_str());
+                lv_arc_set_value((lv_obj_t *) id(vol_arc), id(vol_level));
+
+  # Sends the level on screen to the Pi as an absolute value. While the dial
+  # turns, at most one call every 150 ms goes out, then vol_final sends the
+  # last value once it stops.
+  - id: send_volume
+    mode: queued
+    then:
+      - lambda: |-
+          id(vol_sent) = id(vol_level);
+          id(vol_last_sent_ms) = millis();
+      - script.execute:
+          id: pi_post
+          path: "/meditation"
+          payload: !lambda 'return "{\"action\": \"volume\", \"level\": " + to_string(id(vol_sent)) + "}";'
+  - id: vol_final
+    mode: restart
+    then:
+      - delay: 200ms
+      - if:
+          condition:
+            lambda: return id(vol_sent) != id(vol_level);
+          then:
+            - script.execute: send_volume
+
+  # Redraws the meditation page: the selected meditation's title, its
+  # position in the list, and whether the Pi is playing it.
+  - id: update_meditation
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: return id(ui_ready);
+          then:
+            - lambda: |-
+                int n = id(med_ids).size();
+                lv_obj_t *title = (lv_obj_t *) id(lbl_med_title);
+                lv_obj_t *count = (lv_obj_t *) id(lbl_med_count);
+                lv_obj_t *status = (lv_obj_t *) id(lbl_med_status);
+
+                if (n == 0) {
+                  lv_label_set_text(title, id(pi_auth_failed) ? "Add the pairing key"
+                                           : id(med_list_version).empty() ? "Pi not connected"
+                                           : "No meditations");
+                  lv_label_set_text(count, "");
+                  lv_label_set_text(status, "MEDITATION");
+                  lv_obj_set_style_text_color(status, lv_color_hex(0x9A8C76), 0);
+                  lv_obj_add_flag((lv_obj_t *) id(img_med), LV_OBJ_FLAG_HIDDEN);
+                  return;
+                }
+
+                lv_label_set_text(title, id(med_titles)[id(med_index)].c_str());
+                lv_label_set_text(count, str_sprintf("%d / %d", id(med_index) + 1, n).c_str());
+
+                // Show the art only if it's this meditation's, so an old cover
+                // never sits under a new title while the new one downloads
+                if (id(med_ids)[id(med_index)] == id(med_art_shown))
+                  lv_obj_remove_flag((lv_obj_t *) id(img_med), LV_OBJ_FLAG_HIDDEN);
+                else
+                  lv_obj_add_flag((lv_obj_t *) id(img_med), LV_OBJ_FLAG_HIDDEN);
+
+                // Status for the one on screen: PLAYING, PAUSED or CONNECTING
+                std::string state = id(med_state).state;
+                bool on_screen = id(med_playing_id).state == id(med_ids)[id(med_index)];
+                const char *text = "MEDITATION";
+                uint32_t color = 0x9A8C76;
+                if (state == "connecting") { text = "CONNECTING"; }
+                else if (on_screen && state == "playing") { text = "PLAYING"; color = 0x6B7A56; }
+                else if (on_screen && state == "paused") { text = "PAUSED"; }
+                lv_label_set_text(status, text);
+                lv_obj_set_style_text_color(status, lv_color_hex(color), 0);
+
+  # Downloads the selected meditation's album art from the Pi. Waits 100 ms
+  # for the knob to stop turning so it doesn't fetch every image it passes.
+  - id: load_med_art
+    mode: restart
+    then:
+      - delay: 100ms
+      - if:
+          condition:
+            lambda: |-
+              return !id(med_ids).empty() && !id(med_art_url).state.empty() &&
+                     id(med_ids)[id(med_index)] != id(med_art_id);
+          then:
+            - lambda: id(med_art_id) = id(med_ids)[id(med_index)];
+            - online_image.set_url:
+                id: med_art
+                url: !lambda |-
+                  std::string url = id(med_art_url).state;
+                  size_t at = url.find("{id}");
+                  if (at != std::string::npos) url.replace(at, 4, id(med_art_id));
+                  return url;
+
+  # Redraws the alarm page from the current alarm time and on/off state,
+  # and the alarm line on the clock page
+  - id: update_ui
+    mode: queued
+    then:
+      - if:
+          condition:
+            lambda: return id(ui_ready);
+          then:
+            - lvgl.label.update:
+                id: lbl_alarm_time
+                text: !lambda |-
+                  int h = id(alarm_time).hour % 12;
+                  if (h == 0) h = 12;
+                  return str_sprintf("%d:%02d", h, id(alarm_time).minute);
+            - lvgl.label.update:
+                id: lbl_ampm
+                text: !lambda |-
+                  return std::string(id(alarm_time).hour < 12 ? "AM" : "PM");
+            - if:
+                condition:
+                  switch.is_on: alarm_enabled
+                then:
+                  - lvgl.widget.update:
+                      id: ring
+                      border_color: 0x6B7A56
+                  - lvgl.label.update:
+                      id: lbl_status
+                      text: "ON"
+                      text_color: 0x6B7A56
+                else:
+                  - lvgl.widget.update:
+                      id: ring
+                      border_color: 0x2E2A24
+                  - lvgl.label.update:
+                      id: lbl_status
+                      text: "OFF"
+                      text_color: 0x6E6455
+            # The line above the clock: RINGING, "Snoozed until ...", or the
+            # alarm time while the alarm is on
+            - lambda: |-
+                lv_obj_t *line = (lv_obj_t *) id(lbl_clock_alarm);
+                auto clock_text = [](int hour, int minute) {
+                  int h = hour % 12;
+                  if (h == 0) h = 12;
+                  return str_sprintf("%d:%02d %s", h, minute, hour < 12 ? "AM" : "PM");
+                };
+                std::string text;
+                if (id(alarm_phase) == 1) {
+                  text = std::string(LV_SYMBOL_BELL) + "  RINGING";
+                } else if (id(alarm_phase) == 2) {
+                  text = std::string(LV_SYMBOL_BELL) + "  Snoozed until " +
+                         clock_text(id(snooze_until) / 60, id(snooze_until) % 60);
+                } else if (id(alarm_enabled).state) {
+                  text = std::string(LV_SYMBOL_BELL) + "  " + clock_text(id(alarm_time).hour, id(alarm_time).minute);
+                } else {
+                  lv_obj_add_flag(line, LV_OBJ_FLAG_HIDDEN);
+                  return;
+                }
+                lv_label_set_text(line, text.c_str());
+                lv_obj_remove_flag(line, LV_OBJ_FLAG_HIDDEN);
+
+interval:
+  - interval: 2s
+    then:
+      - script.execute: poll_pi
+  - interval: 60s
+    then:
+      - script.execute: send_alarm
+
+sensor:
+  - platform: rotary_encoder
+    name: "Knob"
+    pin_a: GPIO45
+    pin_b: GPIO42
+    # With the screen on, turning changes the alarm on the alarm page,
+    # scrolls the calendar page, steps through meditations on the meditation
+    # page, and changes the headphone volume on the volume page. Otherwise it
+    # just wakes the screen.
+    on_clockwise:
+      - if:
+          condition:
+            lambda: return id(screen_on);
+          then:
+            - if:
+                condition:
+                  lambda: return id(current_page) == 1;
+                then:
+                  - script.execute:
+                      id: adjust_alarm
+                      delta: 5
+            - if:
+                condition:
+                  lambda: return id(current_page) == 2;
+                then:
+                  - lambda: lv_obj_scroll_by_bounded((lv_obj_t *) id(cal_list), 0, -36, LV_ANIM_ON);
+            - if:
+                condition:
+                  lambda: return id(current_page) == 3 && !id(med_ids).empty();
+                then:
+                  - lambda: |-
+                      int n = id(med_ids).size();
+                      id(med_index) = ((id(med_index) + (1)) % n + n) % n;
+                  - script.execute: update_meditation
+                  - script.execute: load_med_art
+            # Volume page: about 2% per click, shown right away, sent throttled
+            - if:
+                condition:
+                  lambda: return id(current_page) == 4 && id(vol_known);
+                then:
+                  - lambda: |-
+                      id(vol_level) = std::max(0, std::min(100, id(vol_level) + (2)));
+                      id(vol_last_turn_ms) = millis();
+                  - script.execute: update_volume
+                  - if:
+                      condition:
+                        lambda: return millis() - id(vol_last_sent_ms) >= 150;
+                      then:
+                        - script.execute: send_volume
+                  - script.execute: vol_final
+      - script.execute: wake_screen
+    on_anticlockwise:
+      - if:
+          condition:
+            lambda: return id(screen_on);
+          then:
+            - if:
+                condition:
+                  lambda: return id(current_page) == 1;
+                then:
+                  - script.execute:
+                      id: adjust_alarm
+                      delta: -5
+            - if:
+                condition:
+                  lambda: return id(current_page) == 2;
+                then:
+                  - lambda: lv_obj_scroll_by_bounded((lv_obj_t *) id(cal_list), 0, 36, LV_ANIM_ON);
+            - if:
+                condition:
+                  lambda: return id(current_page) == 3 && !id(med_ids).empty();
+                then:
+                  - lambda: |-
+                      int n = id(med_ids).size();
+                      id(med_index) = ((id(med_index) + (-1)) % n + n) % n;
+                  - script.execute: update_meditation
+                  - script.execute: load_med_art
+            # Volume page: about 2% per click, shown right away, sent throttled
+            - if:
+                condition:
+                  lambda: return id(current_page) == 4 && id(vol_known);
+                then:
+                  - lambda: |-
+                      id(vol_level) = std::max(0, std::min(100, id(vol_level) + (-2)));
+                      id(vol_last_turn_ms) = millis();
+                  - script.execute: update_volume
+                  - if:
+                      condition:
+                        lambda: return millis() - id(vol_last_sent_ms) >= 150;
+                      then:
+                        - script.execute: send_volume
+                  - script.execute: vol_final
+      - script.execute: wake_screen
+
+binary_sensor:
+  - platform: gpio
+    name: "Knob Press"
+    pin:
+      number: GPIO41
+      inverted: true
+      mode:
+        input: true
+        pullup: true
+    # While the alarm rings or is snoozed: a click while ringing snoozes (the
+    # 5th ring's click turns it off), and a double click turns it off.
+    # A click snoozes right away; a second click soon after upgrades it to
+    # off, so normal clicks never wait to see if a double click is coming.
+    on_press:
+      - lambda: |-
+          uint32_t now = millis();
+          id(press_gap_ms) = now - id(last_press_ms);
+          id(last_press_ms) = now;
+          id(press_for_alarm) = id(alarm_phase) != 0;
+      - if:
+          condition:
+            lambda: return id(alarm_phase) != 0 && id(press_gap_ms) < 500;
+          then:
+            - script.execute: alarm_off
+          else:
+            - if:
+                condition:
+                  lambda: return id(alarm_phase) == 1;
+                then:
+                  - if:
+                      condition:
+                        lambda: return id(snooze_count) >= 4;
+                      then:
+                        - script.execute: alarm_off
+                      else:
+                        - script.execute: alarm_snooze
+      - if:
+          condition:
+            lambda: return !id(press_for_alarm) && id(screen_on) && id(current_page) == 1;
+          then:
+            - switch.toggle: alarm_enabled
+      # Clock page: toggles the light or script in "Clock press", for
+      # example a dim bedside lamp. Works with the screen dark too, so one
+      # click lights the lamp at night.
+      - if:
+          condition:
+            lambda: |-
+              return !id(press_for_alarm) && !id(clock_press).state.empty() &&
+                     lv_tileview_get_tile_active((lv_obj_t *) id(pages)) == (lv_obj_t *) id(tile_clock);
+          then:
+            - homeassistant.action:
+                action: homeassistant.toggle
+                data:
+                  entity_id: !lambda return id(clock_press).state;
+      # Pauses or resumes the meditation on screen if it's the one the Pi has
+      # loaded; otherwise plays it, switching straight over.
+      - if:
+          condition:
+            lambda: return !id(press_for_alarm) && id(screen_on) && id(current_page) == 3;
+          then:
+            - script.execute:
+                id: pi_post
+                path: "/meditation"
+                payload: !lambda |-
+                  // "press" only for the meditation the Pi has loaded (pause
+                  // or resume it); any other one on screen gets "play". An
+                  // empty ID with "play" plays a random one.
+                  bool loaded = !id(med_ids).empty() &&
+                                id(med_playing_id).state == id(med_ids)[id(med_index)];
+                  std::string med = id(med_ids).empty() ? "" : id(med_ids)[id(med_index)];
+                  return std::string("{\"action\": \"") + (loaded ? "press" : "play") +
+                         "\", \"id\": \"" + med + "\"}";
+      - script.execute: wake_screen
+
+# ---------------------------------------------------------------------------
+# Screen, touch and backlight (pins from Elecrow's ESPHome example)
+# ---------------------------------------------------------------------------
+spi:
+  id: spi_bus
+  mosi_pin: GPIO11
+  clk_pin: GPIO10
+
+i2c:
+  id: touch_i2c_bus
+  sda: GPIO6
+  scl: GPIO7
+  frequency: 400kHz
+
+display:
+  - platform: ili9xxx
+    id: round_display
+    model: GC9A01A
+    spi_id: spi_bus
+    cs_pin: GPIO9
+    dc_pin: GPIO3
+    reset_pin: GPIO14
+    invert_colors: true
+    dimensions: 240x240
+    auto_clear_enabled: false
+    update_interval: never
+
+touchscreen:
+  - platform: cst816
+    id: touch
+    i2c_id: touch_i2c_bus
+    display: round_display
+    reset_pin: GPIO13
+    # Only read touches when the chip signals one, to cut down on false
+    # touches waking the screen. Each touch is logged with its position.
+    interrupt_pin: GPIO5
+    skip_probe: true
+    on_touch:
+      - logger.log:
+          format: "Touch at x=%d y=%d"
+          args: [touch.x, touch.y]
+      - script.execute: wake_screen
+
+output:
+  - platform: ledc
+    pin: GPIO46
+    id: backlight_pwm
+    frequency: 5000Hz
+
+light:
+  - platform: monochromatic
+    name: "Display Backlight"
+    id: backlight
+    output: backlight_pwm
+    restore_mode: ALWAYS_OFF   # wake_screen turns it on at boot
+
+# Requests to the Pi, and album art for the meditation page. Two at a time,
+# so a knob press doesn't wait behind a status check.
+http_request:
+  timeout: 4s
+  max_concurrent_requests: 2
+
+# Signs requests to the Pi with the pairing key
+hmac_sha256:
+
+image:
+  - platform: online_image
+    id: med_art
+    url: "http://bedroom-pi.invalid/none.jpg"   # replaced by load_med_art
+    format: JPEG
+    type: RGB565
+    resize: 110x110
+    on_download_finished:
+      - lvgl.image.update:
+          id: img_med
+          src: med_art
+      - lambda: id(med_art_shown) = id(med_art_id);
+      - script.execute: update_meditation   # shows it if it's still the one on screen
+    on_error:
+      - lvgl.widget.hide: img_med
+      - lambda: |-
+          id(med_art_id) = "";   // try again next time
+          id(med_art_shown) = "";
+
+font:
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 500
+    id: font_time
+    size: 64
+    glyphs: "0123456789:-"
+  # Same font as the built-in montserrat_16 (Montserrat Medium), with
+  # accented letters and curly quotes for meditation titles and event names.
+  # bpp 4 gives smooth edges like the built-in font.
+  - file:
+      type: gfonts
+      family: Montserrat
+      weight: 500
+    id: font_text_16
+    size: 16
+    bpp: 4
+    glyphsets: [GF_Latin_Core]
+
+lvgl:
+  displays:
+    - round_display
+  touchscreens:
+    - touchscreen_id: touch
+  buffer_size: 25%
+  bg_color: 0x000000
+  widgets:
+    # Swipe left/right between tiles: volume (only while a meditation is
+    # playing or paused), meditation, clock, alarm, calendar (only with a
+    # calendar). The clock is the home page. layout_pages moves the tiles when
+    # the volume or calendar page comes and goes.
+    - tileview:
+        id: pages
+        width: 240
+        height: 240
+        bg_color: 0x000000
+        bg_opa: COVER
+        scrollbar_mode: "OFF"
+        # Changing page restarts the screen timeout.
+        # Skipped while the screen is off, so the jump back to the clock
+        # page after the timeout doesn't turn the screen back on.
+        on_value:
+          - if:
+              condition:
+                lambda: return id(screen_on);
+              then:
+                - script.execute: wake_screen
+        tiles:
+          - id: tile_vol
+            row: 0
+            column: 0
+            dir: HOR
+            hidden: true
+            widgets:
+              - label:
+                  align: CENTER
+                  y: -52
+                  text: "VOLUME"
+                  text_font: montserrat_12
+                  text_letter_space: 3
+                  text_color: 0x9A8C76
+              - arc:
+                  id: vol_arc
+                  align: CENTER
+                  width: 224
+                  height: 224
+                  min_value: 0
+                  max_value: 100
+                  value: 0
+                  adjustable: false
+                  clickable: false
+                  start_angle: 135
+                  end_angle: 45
+                  arc_width: 12
+                  arc_color: 0x2E2A24
+                  arc_rounded: true
+                  indicator:
+                    arc_color: 0xD9C7A7
+                    arc_width: 12
+                    arc_rounded: true
+                  knob:
+                    bg_opa: TRANSP
+              - label:
+                  id: lbl_vol_level
+                  align: CENTER
+                  y: 4
+                  text: ""
+                  text_font: font_time
+                  text_color: 0xD9C7A7
+          - id: tile_med
+            row: 0
+            column: 1
+            dir: HOR
+            widgets:
+              - label:
+                  id: lbl_med_status
+                  align: TOP_MID
+                  y: 24
+                  text: "MEDITATION"
+                  text_font: montserrat_12
+                  text_letter_space: 3
+                  text_color: 0x9A8C76
+              # Dark square behind the art, shown while it loads or if it fails
+              - obj:
+                  align: CENTER
+                  y: -14
+                  width: 110
+                  height: 110
+                  radius: 10
+                  clip_corner: true
+                  bg_color: 0x2E2A24
+                  border_width: 0
+                  pad_all: 0
+                  scrollable: false
+                  widgets:
+                    - image:
+                        id: img_med
+                        align: CENTER
+                        src: med_art
+                        hidden: true
+              - label:
+                  id: lbl_med_title
+                  align: CENTER
+                  y: 60
+                  width: 180
+                  text: ""
+                  text_font: font_text_16
+                  text_align: CENTER
+                  long_mode: DOT
+                  text_color: 0xD9C7A7
+              - label:
+                  id: lbl_med_count
+                  align: CENTER
+                  y: 84
+                  text: ""
+                  text_font: montserrat_12
+                  text_color: 0x6E6455
+          - id: tile_clock
+            row: 0
+            column: 2
+            dir: HOR
+            widgets:
+              - label:
+                  id: lbl_clock_time
+                  align: CENTER
+                  y: -8
+                  text: "--:--"
+                  text_font: font_time
+                  text_color: 0xD9C7A7
+              - label:
+                  id: lbl_clock_ampm
+                  align: CENTER
+                  y: 40
+                  text: ""
+                  text_font: montserrat_20
+                  text_color: 0x9A8C76
+              # Bell and alarm time above the clock, shown only while the alarm is on
+              - label:
+                  id: lbl_clock_alarm
+                  align: CENTER
+                  y: -62
+                  text: ""
+                  text_font: montserrat_14
+                  text_color: 0x6B7A56
+                  hidden: true
+          - id: tile_alarm
+            row: 0
+            column: 3
+            dir: HOR
+            widgets:
+              - obj:
+                  id: ring
+                  align: CENTER
+                  width: 232
+                  height: 232
+                  radius: 116
+                  bg_opa: TRANSP
+                  border_width: 4
+                  border_color: 0x2E2A24
+              - label:
+                  align: CENTER
+                  y: -66
+                  text: "ALARM"
+                  text_font: montserrat_16
+                  text_letter_space: 3
+                  text_color: 0x9A8C76
+              - label:
+                  id: lbl_alarm_time
+                  align: CENTER
+                  y: -8
+                  text: "7:00"
+                  text_font: font_time
+                  text_color: 0xD9C7A7
+              - label:
+                  id: lbl_ampm
+                  align: CENTER
+                  y: 40
+                  text: "AM"
+                  text_font: montserrat_20
+                  text_color: 0x9A8C76
+              - label:
+                  id: lbl_status
+                  align: CENTER
+                  y: 76
+                  text: "OFF"
+                  text_font: montserrat_16
+                  text_letter_space: 2
+                  text_color: 0x6E6455
+          - id: tile_calendar
+            row: 0
+            column: 4
+            dir: HOR
+            hidden: true   # shown by layout_pages once a calendar is set up
+            widgets:
+              - label:
+                  id: lbl_cal_kind
+                  align: TOP_MID
+                  y: 28
+                  text: ""
+                  text_font: montserrat_12
+                  text_letter_space: 3
+                  text_color: 0x9A8C76
+              - label:
+                  id: lbl_cal_date
+                  align: TOP_MID
+                  y: 46
+                  text: ""
+                  text_font: montserrat_16
+                  text_color: 0xD9C7A7
+              # Rows are added by the update_calendar script.
+              # Swipe up/down or turn the knob to scroll.
+              - obj:
+                  id: cal_list
+                  align: TOP_MID
+                  y: 76
+                  width: 180
+                  height: 164
+                  bg_opa: TRANSP
+                  border_width: 0
+                  pad_all: 0
+                  pad_bottom: 40   # lets the last event scroll clear of the round edge
+                  scroll_dir: VER
+                  scrollbar_mode: "OFF"
+              - label:
+                  id: lbl_cal_empty
+                  align: CENTER
+                  text: "Calendar not loaded"
+                  text_font: montserrat_16
+                  text_color: 0x6E6455

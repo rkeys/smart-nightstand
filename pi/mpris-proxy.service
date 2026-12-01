@@ -1,0 +1,10 @@
+[Unit]
+Description=Bluetooth headphone buttons to media controls
+After=mpdris2.service
+
+[Service]
+ExecStart=/usr/bin/mpris-proxy
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

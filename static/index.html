@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nightstand knob installer</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.2.1/dist/web/install-button.js?module"></script>
+  <style>
+    :root { color-scheme: light dark; --bg: #faf7f2; --fg: #2e2a24; --muted: #6e6455; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #1a1814; --fg: #e8dcc6; --muted: #9a8c76; } }
+    body { margin: 0; background: var(--bg); color: var(--fg);
+           font: 17px/1.55 system-ui, -apple-system, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 48px 16px; }
+    h1 { font-size: 28px; margin: 0 0 8px; }
+    p, li { color: var(--fg); }
+    .note { color: var(--muted); font-size: 15px; }
+    esp-web-install-button { display: inline-block; margin: 16px 0 24px; }
+    a { color: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Nightstand knob installer</h1>
+    <p>Puts the firmware on an Elecrow CrowPanel 1.28-inch rotary display.</p>
+    <ol>
+      <li>Plug the knob into this computer with a USB-C data cable.</li>
+      <li>Click <strong>Connect</strong>, pick the knob's port, then <strong>Install</strong>.</li>
+      <li>When it asks, enter your Wi-Fi name and password.</li>
+    </ol>
+    <esp-web-install-button manifest="firmware/nightstand-knob.manifest.json">
+      <span slot="unsupported">This browser can't install firmware. Use Chrome or Edge on a computer.</span>
+      <span slot="not-allowed">This page needs to be opened over HTTPS.</span>
+    </esp-web-install-button>
+    <p>Then add the knob in Home Assistant within 15 minutes and follow the rest of the setup in the
+      <a href="https://github.com/rkeys/pi-and-dial#3-home-assistant">README</a>.</p>
+    <p class="note">Works in Chrome and Edge. If no port shows up, try another cable: some USB-C cables only charge.</p>
+  </main>
+</body>
+</html>

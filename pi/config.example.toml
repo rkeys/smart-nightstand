@@ -1,0 +1,27 @@
+# install.sh asks a few questions and writes config.toml (not committed) from
+# them. To change a setting later, edit config.toml and run: bash install.sh
+# To see the pairing key again: bash install.sh --show-key
+
+[api]
+# Pairing key the knob signs its requests with. install.sh makes a random
+# one. Paste it into the knob's "Pi pairing key" box in Home Assistant.
+key = "[YOUR PAIRING KEY]"
+port = 8080
+
+[alarm]
+# A speaker plugged into the Pi (headphone jack or USB). Leave empty if the
+# alarm plays on a speaker in Home Assistant instead. Find the name with:
+# pactl list short sinks
+speaker_sink = ""
+sound = "~/alarm.mp3"   # also what a Home Assistant speaker plays
+volume = 60             # percent, set each time the alarm rings on the Pi
+max_minutes = 10        # stop ringing after this long if nobody presses Stop
+
+[meditations]
+volume = 50             # headphone volume (%) when a meditation starts
+# music_dir = "~/Music"
+# art_size = 150        # album art size in pixels, square
+
+[bluetooth]
+# Headphone addresses from: bluetoothctl devices Paired. Tried in order.
+headphones = ["[YOUR BLUETOOTH MAC ADDRESS]"]

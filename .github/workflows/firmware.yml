@@ -1,0 +1,70 @@
+# Builds the knob firmware and publishes the install page (GitHub Pages).
+# Runs when anything in knob/ or static/ changes on main, or by hand from
+# the Actions tab. While the repo is private, it only builds: the firmware
+# is under the run's "Artifacts" to download, and the page isn't published.
+name: Firmware
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "knob/**"
+      - "static/**"
+      - ".github/workflows/firmware.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Set the firmware version
+        run: |
+          version=$(date -u +%Y.%m.%d.%H%M)
+          sed -i "s/version: dev/version: \"$version\"/" knob/nightstand-knob.factory.yaml
+
+      - name: Build
+        id: esphome-build
+        uses: esphome/build-action@v8.1.0
+        with:
+          yaml-file: knob/nightstand-knob.factory.yaml
+          version: 2026.11.1
+          complete-manifest: true
+
+      - name: Put the install page together
+        env:
+          BUILD_DIR: ${{ steps.esphome-build.outputs.name }}
+        run: |
+          mkdir -p site/firmware
+          cp -r static/. site/
+          cp "$BUILD_DIR"/*.bin site/firmware/
+          cp "$BUILD_DIR"/manifest.json site/firmware/nightstand-knob.manifest.json
+
+      - uses: actions/upload-pages-artifact@v5.0.0
+        with:
+          path: site
+          retention-days: 7
+
+  publish:
+    needs: build
+    # GitHub Pages needs a public repo on a free account
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6.0.0
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1

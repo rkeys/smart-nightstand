@@ -1,0 +1,27 @@
+# The firmware the install page puts on the knob: nightstand-knob.yaml plus
+# Wi-Fi setup from the browser, adoption into the ESPHome Device Builder,
+# and firmware updates offered in Home Assistant.
+packages:
+  core: !include nightstand-knob.yaml
+
+esphome:
+  project:
+    name: pi-and-dial.nightstand-knob
+    version: dev  # replaced by the firmware workflow
+
+# Lets the ESPHome Device Builder take over the config, for people who want
+# to change it. It points at the core file, without the extras below.
+dashboard_import:
+  package_import_url: github://rkeys/pi-and-dial/knob/nightstand-knob.yaml@main
+
+# Wi-Fi setup from the install page, over USB
+improv_serial:
+
+# Firmware updates from the install page's site, shown in Home Assistant
+ota:
+  - platform: http_request
+
+update:
+  - platform: http_request
+    name: Firmware
+    source: https://rkeys.github.io/pi-and-dial/firmware/nightstand-knob.manifest.json

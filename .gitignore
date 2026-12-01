@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+# ESPHome build files and secrets
+.esphome/
+knob/.esphome/
+secrets.yaml
+# Pi settings and state (made on the Pi)
+pi/config.toml
+pi/state.json
+pi/art/

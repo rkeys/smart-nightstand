@@ -1,0 +1,72 @@
+# Optional: the nightstand knob's calendar page.
+#
+# Before 6 PM the page lists the rest of today; from 6 PM on, tomorrow.
+# Without this file, the knob hides the calendar page.
+#
+# 1. Connect a calendar to Home Assistant, for example Google Calendar:
+#    https://www.home-assistant.io/integrations/google/
+#    Any calendar Home Assistant can show works.
+# 2. Put this file in your Home Assistant config folder, next to
+#    configuration.yaml, and change [YOUR CALENDAR ENTITY] below to your
+#    calendar's entity ID (Settings > Entities, search "calendar.").
+#    List more than one to combine them.
+# 3. Add these lines to configuration.yaml (if you already have a
+#    "homeassistant:" section, add the packages lines under it):
+#
+#      homeassistant:
+#        packages:
+#          nightstand_calendar: !include nightstand_calendar.yaml
+#
+# 4. Restart Home Assistant. The calendar page shows up on the knob within a
+#    minute.
+
+template:
+  - triggers:
+      - trigger: time_pattern
+        minutes: /15
+      - trigger: time
+        at:
+          - "00:00:05"
+          - "18:00:00"
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: nightstand_agenda_refresh
+    actions:
+      - variables:
+          show_tomorrow: "{{ now().hour >= 18 }}"
+          start: "{{ (today_at() + timedelta(days=1)) if show_tomorrow else now() }}"
+          end: "{{ today_at() + timedelta(days=2 if show_tomorrow else 1) }}"
+      - action: calendar.get_events
+        target:
+          entity_id:
+            - "[YOUR CALENDAR ENTITY]"
+        data:
+          start_date_time: "{{ start }}"
+          end_date_time: "{{ end }}"
+        response_variable: cal
+    sensor:
+      - name: Nightstand agenda
+        unique_id: nightstand_agenda
+        icon: mdi:calendar-today
+        state: "{{ cal.values() | map(attribute='events') | map('count') | sum }}"
+        attributes:
+          label: "{{ 'TOMORROW' if show_tomorrow else 'TODAY' }}"
+          date: "{{ as_datetime(start).strftime('%b %-d') | upper }}"
+          # One "time|name" line per event, all-day events first
+          events: >-
+            {%- set ns = namespace(all_day=[], timed=[], lines=[]) -%}
+            {%- for c in cal.values() -%}
+              {%- for e in c.events -%}
+                {%- set name = (e.summary or 'Busy') | replace('\n', ' ') | replace('|', '/') -%}
+                {%- if 'T' in e.start -%}
+                  {%- set ns.timed = ns.timed + [[e.start | as_datetime | as_local, name]] -%}
+                {%- else -%}
+                  {%- set ns.all_day = ns.all_day + ['All day|' ~ name] -%}
+                {%- endif -%}
+              {%- endfor -%}
+            {%- endfor -%}
+            {%- for t in ns.timed | sort(attribute='0') -%}
+              {%- set ns.lines = ns.lines + [t[0].strftime('%-I:%M %p') ~ '|' ~ t[1]] -%}
+            {%- endfor -%}
+            {{ (ns.all_day + ns.lines) | join('\n') }}

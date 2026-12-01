@@ -1,0 +1,39 @@
+# Nightstand knob
+
+ESPHome firmware for the Elecrow CrowPanel 1.28-inch rotary display: an ESP32-S3 with a 240×240 round touchscreen (GC9A01A screen, CST816 touch) and a dial with a push button. Most people should use the install page in the [main README](../README.md) and never touch these files.
+
+| File | What it is |
+| --- | --- |
+| `nightstand-knob.yaml` | The firmware: pages, alarm, meditations, and talking to the Pi. |
+| `nightstand-knob.factory.yaml` | What the install page builds: the file above plus Wi-Fi setup from the browser and firmware updates through Home Assistant. |
+
+## Settings
+
+On the knob's device page in Home Assistant, under **Configuration**. They're saved on the knob.
+
+| Setting | What it does |
+| --- | --- |
+| Pi address | Where the Pi is. Defaults to `bedroom-pi.local`; use the Pi's IP address if the knob can't find it by name. |
+| Pi pairing key | From the Pi: `bash install.sh --show-key`. |
+| Alarm speaker | Optional. A `media_player` entity to play the alarm on. |
+| Alarm sound | Optional. What the alarm speaker plays: a URL or a media ID. Empty plays the Pi's `~/alarm.mp3`. |
+| Clock press | Optional. A light or script that a click on the clock page toggles. |
+| Skip weekends | On: the alarm turns off Friday at noon and back on Sunday at noon. |
+
+The alarm time, alarm on/off switch, screen backlight and the dial also show up in Home Assistant.
+
+## Other boards
+
+The alarm, meditation and Home Assistant parts work on any ESP32 that runs ESPHome. The screen, touch, dial and backlight sections (pins, display driver, and the page layout drawn for a 240×240 round screen) are written for this board. Another board would need those rewritten. That's untested.
+
+## Building it yourself
+
+To change the firmware, adopt the knob in the ESPHome Device Builder add-on (it offers to when it finds the knob), or copy `nightstand-knob.yaml` into it. The file has no network firmware updates, so nobody on your Wi-Fi can replace the firmware. To update yours over Wi-Fi, add this with your own key:
+
+```yaml
+ota:
+  - platform: esphome
+    password: !secret ota_password
+```
+
+The first install of your own build needs the USB cable.

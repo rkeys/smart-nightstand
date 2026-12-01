@@ -1,0 +1,13 @@
+[Unit]
+Description=Bedroom Pi (alarm and meditations)
+After=network-online.target pipewire-pulse.service
+Wants=network-online.target
+
+[Service]
+# install.sh fills in where this folder is.
+ExecStart=/usr/bin/python3 @HERE@/bedroom_pi.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
