@@ -15,10 +15,12 @@ This is the code from my video. I'm sharing it as-is: I'm not reviewing pull req
 | --- | --- |
 | Raspberry Pi with Wi-Fi and Bluetooth | Tested on a Pi 3 B+. A Pi Zero 2 W, 3, 4 or 5 should work too, as should any Debian or Ubuntu computer with Bluetooth (untested). |
 | microSD card and the Pi's power supply | A weak power supply makes the Pi drop Wi-Fi. |
-| Elecrow CrowPanel 1.28-inch rotary display | The knob. It's an ESP32-S3 with a 240×240 round touchscreen and a dial. Other ESP32 boards may work after changing the screen and dial settings (untested). |
+| [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | The knob. It's an ESP32-S3 with a 240×240 round touchscreen and a dial. Other ESP32 boards may work after changing the screen and dial settings (untested). |
 | Bluetooth headphones | Tested with AirPods. |
 | A speaker for the alarm | Either a speaker Home Assistant can play to (Sonos, Google/Nest, and so on), or a speaker plugged into the Pi's headphone jack or USB (untested). |
 | Home Assistant | For the time, and the optional speaker, lamp and calendar. |
+
+\* This is an affiliate link: I earn a small commission if you buy through it, at no extra cost to you. Thank you for supporting my work!
 
 **Which speaker?** A speaker plugged into the Pi rings from the Pi's own clock, so it still rings when Wi-Fi or Home Assistant is down. A speaker in Home Assistant needs both to be up. The Pi Zero 2 W and Pi 5 have no headphone jack, so they'd need a USB speaker or USB audio adapter.
 

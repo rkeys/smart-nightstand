@@ -1,5 +1,5 @@
 # Nightstand knob: clock, alarm, meditations and calendar on an Elecrow
-# CrowPanel 1.28" rotary display (ESP32-S3, 240x240 round screen).
+# CrowPanel 1.28inch-HMI ESP32 Rotary Display (ESP32-S3, 240x240 round screen).
 #
 # The knob talks to the Bedroom Pi directly over the home network (see
 # ../pi/bedroom_pi.py). Home Assistant gives it the time and, if you set them
