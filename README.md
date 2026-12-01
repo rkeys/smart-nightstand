@@ -1,10 +1,8 @@
 # Pi and dial
 
-My nightstand has a little round knob on it. It's my clock and my alarm, and at bedtime it plays a meditation straight into my headphones so I'm not waking anyone up. A Raspberry Pi tucked away in the room does all the audio.
+In an effort to keep my phone out of my bedroom, I built a smart nightstand dial that replaces the jobs my phone used to do. This is the code behind it, from my video [LINK TO VIDEO].
 
-This is the code behind it, from my video [LINK TO VIDEO]. You're welcome to build your own.
-
-Quick heads-up before you dive in: I'm sharing this as-is. I won't be reviewing pull requests or answering issues, so if you want to change something, fork it and make it yours.
+Feel free to use this as-is or fork it and make it yours.
 
 ## What it does
 
