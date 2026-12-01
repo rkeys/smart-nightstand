@@ -6,7 +6,7 @@
   <title>Nightstand knob installer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Space+Grotesk:wght@400;700&family=Space+Mono&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
   <script type="module" src="https://unpkg.com/esp-web-tools@10.2.1/dist/web/install-button.js?module"></script>
   <style>
     :root {
@@ -25,11 +25,7 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.17 0 0 0 0 0.12 0 0 0 0 0.08 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
     main { max-width: 620px; margin: 0 auto; padding: 56px 16px 64px; }
-    .label {
-      display: inline-block; font: 13px "Space Mono", monospace; letter-spacing: .08em;
-      text-transform: uppercase; border: 2px solid var(--ink); border-radius: 999px; padding: 3px 12px;
-    }
-    h1 { font: 800 clamp(34px, 8vw, 52px)/1.05 "Fraunces", Georgia, serif; margin: 18px 0 14px; letter-spacing: -.01em; }
+    h1 { font: 800 clamp(34px, 8vw, 52px)/1.05 "Fraunces", Georgia, serif; margin: 0 0 14px; letter-spacing: -.01em; }
     p { margin: 0 0 14px; }
     ol { padding-left: 0; list-style: none; counter-reset: step; margin: 24px 0; }
     ol li {
@@ -41,19 +37,25 @@
       display: grid; place-items: center; border-radius: 50%; background: var(--terracotta); color: #F5EFE2;
       font: 700 15px "Space Grotesk", sans-serif;
     }
-    esp-web-install-button { display: inline-block; margin: 8px 0 28px; }
+    esp-web-install-button { display: inline-block; }
     button.go {
       font: 700 17px "Space Grotesk", sans-serif; background: var(--terracotta); color: #F5EFE2;
       border: 0; border-radius: 999px; padding: 12px 26px; cursor: pointer;
     }
-    .note { color: var(--muted); font-size: 15px; }
+    .install { margin: 8px 0 28px; }
+    button.go:disabled { opacity: .45; cursor: not-allowed; }
+    [hidden] { display: none !important; }
+    .callout {
+      display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 14px 16px;
+      border-radius: 14px; border: 2px solid var(--terracotta); color: var(--ink);
+      background: color-mix(in srgb, var(--terracotta) 12%, transparent);
+    }
+    .callout svg { flex: none; color: var(--terracotta); margin-top: 2px; }
     a { color: var(--terracotta); font-weight: 700; }
-    footer { margin-top: 40px; font: 13px "Space Mono", monospace; color: var(--muted); }
   </style>
 </head>
 <body>
   <main>
-    <span class="label">Pi and dial</span>
     <h1>Set up your nightstand knob</h1>
     <p>This puts the firmware on an Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display. It takes a couple of minutes.</p>
     <ol>
@@ -61,15 +63,35 @@
       <li>Click <strong>Connect</strong>, pick the knob's port, then click <strong>Install</strong>.</li>
       <li>When it asks, type in your Wi-Fi name and password.</li>
     </ol>
-    <esp-web-install-button manifest="firmware/nightstand-knob.manifest.json">
-      <button slot="activate" class="go">Connect</button>
-      <span slot="unsupported">This browser can't install firmware. Open this page in Chrome or Edge on a computer.</span>
-      <span slot="not-allowed">This page needs to be opened over HTTPS.</span>
-    </esp-web-install-button>
+    <div class="install">
+      <esp-web-install-button id="installer" manifest="firmware/nightstand-knob.manifest.json">
+        <button slot="activate" class="go">Connect</button>
+      </esp-web-install-button>
+      <!-- Shown instead when this browser can't install firmware -->
+      <button id="connect-disabled" class="go" disabled hidden>Connect</button>
+      <div id="unsupported" class="callout" role="alert" hidden>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M12 3 2 20h20L12 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M12 10v4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <circle cx="12" cy="17.25" r="1.2" fill="currentColor"/>
+        </svg>
+        <span id="unsupported-text">This browser can't install firmware. Open this page in Chrome or Edge on a computer.</span>
+      </div>
+    </div>
+    <script>
+      // Installing needs Web Serial (Chrome or Edge on a computer) and HTTPS.
+      if (!window.isSecureContext || !("serial" in navigator)) {
+        document.getElementById("installer").hidden = true;
+        document.getElementById("connect-disabled").hidden = false;
+        document.getElementById("unsupported").hidden = false;
+        if (!window.isSecureContext) {
+          document.getElementById("unsupported-text").textContent =
+            "This page needs to be opened over HTTPS to install firmware.";
+        }
+      }
+    </script>
     <p>Then add the knob in Home Assistant within 15 minutes and pick up the setup in the
       <a href="https://github.com/rkeys/pi-and-dial#3-home-assistant">README</a>.</p>
-    <p class="note">No port showing up? Try a different cable.</p>
-    <footer>Rebecca Keys</footer>
   </main>
 </body>
 </html>
