@@ -8,3 +8,4 @@ secrets.yaml
 pi/config.toml
 pi/state.json
 pi/art/
+.local-install/
