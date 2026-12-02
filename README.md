@@ -76,7 +76,7 @@ Want more detail, or need to pair headphones by hand? It's all in [pi/README.md]
 ### 2. The knob
 
 1. Open **https://rkeys.github.io/pi-and-dial/** in Chrome or Edge on your computer.
-2. Plug in the knob with a USB-C cable that carries data (some only charge), click **Connect**, then **Install**.
+2. Plug in the knob with a USB-C cable that carries data (some only charge), click **Connect**, pick **USB JTAG/serial debug unit**, then click **Install**.
 3. Type in your Wi-Fi name and password when it asks.
 
 ### 3. Home Assistant
