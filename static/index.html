@@ -122,7 +122,6 @@
       // Connect again) next to Close.
       const setMinSize = dialog => {
         dialog.style.minWidth = "min(400px, calc(100vw - 48px))";
-        dialog.style.minHeight = "260px";
       };
       const CLOSE_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' +
         '<path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 ' +
@@ -160,20 +159,13 @@
           const dialog = this.shadowRoot.querySelector("ew-dialog");
           if (!dialog) return;
 
-          // A minimum size, so short screens (like Connecting) aren't tiny and
-          // the size holds steady from step to step. Longer screens grow.
+          // A minimum width, so short screens (like Connecting) aren't tiny and
+          // the width holds steady from step to step. Longer screens grow.
           // Spinner and message screens wrap at that width and sit centered.
           setMinSize(dialog);
           for (const page of dialog.querySelectorAll(":scope > ewt-page-progress, :scope > ewt-page-message")) {
             page.style.maxWidth = "352px";
             page.style.margin = "auto";
-          }
-          // Spinner screens have no heading or buttons, so fill the minimum
-          // height and center the spinner in it.
-          const spinner = dialog.querySelector(":scope > ewt-page-progress");
-          if (spinner) {
-            spinner.style.minHeight = "236px";
-            spinner.style.justifyContent = "center";
           }
           // Text screens (like Confirm) wrap at the same width, so the size
           // doesn't jump between Confirm and the steps after it.
