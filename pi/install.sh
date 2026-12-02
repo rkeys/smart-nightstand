@@ -216,7 +216,7 @@ choose_speaker() {
   speaker=""
   echo
   echo "The alarm can play on a speaker plugged into the Pi (headphone jack or"
-  echo "USB), or on a speaker in Home Assistant (set up on the knob later)."
+  echo "USB), or on a speaker in Home Assistant (set up later, in the README extras)."
   echo "Only a speaker plugged into the Pi rings when Wi-Fi is down."
   local answer
   read -rp "Is a speaker plugged into the Pi? [y/N] " answer

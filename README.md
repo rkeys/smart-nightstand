@@ -93,11 +93,15 @@ You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
 ### Extras
 
-These all live on the knob's device page in Home Assistant. For the speaker and the lamp, you also need to let the knob control things: go to **Settings > Devices & services > ESPHome**, click **Configure** on the knob, and turn on **Allow the device to perform Home Assistant actions**.
+**Play the alarm on a speaker and turn on a lamp from the clock.** Add the blueprint with this button, then click **Create automation** and pick from the lists:
 
-**Play the alarm on a speaker in Home Assistant.** Put the speaker's entity ID in **Alarm speaker** (something like `media_player.bedroom_speaker`). It plays the MP3 you put on the Pi. To play something else, put a URL or the speaker's own media ID in **Alarm sound**.
+[![Add the blueprint to your Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Frkeys%2Fpi-and-dial%2Fblob%2Fmain%2Fhome-assistant%2Fnightstand_knob_blueprint.yaml)
 
-**Turn on a lamp from the clock.** Put a light or a script in **Clock press**, like `light.bedside_lamp`. Clicking the knob on the clock page toggles it, even with the screen off. A script lets you get fancier. Mine turns my bedside lamp on dim and red.
+- **Alarm speaker** plays the alarm when it goes off and stops when you snooze or turn it off.
+- **Alarm sound** is what it plays. Leave it empty for the MP3 you put on the Pi, or pick anything your speaker can play, like a radio station.
+- **Bedside lamp** turns on or off when you click the knob on the clock page, even with the screen dark. A script works too. Mine turns my bedside lamp on dim and red.
+
+You can skip any of them.
 
 **Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
 
@@ -105,7 +109,7 @@ These all live on the knob's device page in Home Assistant. For the speaker and 
 
 **Skip weekends** is on to start. Your alarm turns itself off Friday at noon and back on Sunday at noon. If you need an alarm every day, turn it off.
 
-And if you like building your own automations, the knob tells Home Assistant when the alarm goes off, snoozes, starts again and turns off (`esphome.nightstand_alarm`, `esphome.nightstand_alarm_snooze`, `esphome.nightstand_alarm_resume` and `esphome.nightstand_alarm_off`). I use the first one to fade my bedside light up like a sunrise.
+And if you like building your own automations, the knob tells Home Assistant when the alarm goes off, snoozes, starts again and turns off, and when you click on the clock page (`esphome.nightstand_alarm`, `esphome.nightstand_alarm_snooze`, `esphome.nightstand_alarm_resume`, `esphome.nightstand_alarm_off` and `esphome.nightstand_clock_press`). I use the first one to fade my bedside light up like a sunrise.
 
 ## Using it
 

@@ -1,0 +1,112 @@
+blueprint:
+  name: Nightstand knob
+  description: >
+    Plays the knob's alarm on a speaker and turns your bedside lamp on or off
+    when you click the knob on its clock page. Both are optional.
+    From https://github.com/rkeys/pi-and-dial
+  domain: automation
+  source_url: https://github.com/rkeys/pi-and-dial/blob/main/home-assistant/nightstand_knob_blueprint.yaml
+  input:
+    knob:
+      name: Knob
+      description: Your nightstand knob.
+      selector:
+        device:
+          filter:
+            - integration: esphome
+    speaker:
+      name: Alarm speaker
+      description: Plays the alarm when it goes off, and stops when you snooze or turn it off.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: media_player
+    sound:
+      name: Alarm sound
+      description: >
+        What the speaker plays. Leave it empty to play the alarm sound on
+        your Pi (~/alarm.mp3).
+      default: {}
+      selector:
+        media: {}
+    lamp:
+      name: Bedside lamp
+      description: >
+        Clicking the knob on its clock page turns this on or off, even with
+        the screen dark. A script works too, like a dim red nightlight.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain:
+                - light
+                - script
+
+mode: queued
+max_exceeded: silent
+
+triggers:
+  - trigger: event
+    id: ring
+    event_type:
+      - esphome.nightstand_alarm
+      - esphome.nightstand_alarm_resume
+    event_data:
+      device_id: !input knob
+  - trigger: event
+    id: stop
+    event_type:
+      - esphome.nightstand_alarm_snooze
+      - esphome.nightstand_alarm_off
+    event_data:
+      device_id: !input knob
+  - trigger: event
+    id: clock
+    event_type: esphome.nightstand_clock_press
+    event_data:
+      device_id: !input knob
+
+variables:
+  speaker: !input speaker
+  sound: !input sound
+  lamp: !input lamp
+  # The chosen sound, or else the Pi's alarm sound the knob sent
+  sound_id: >-
+    {{ (sound.media_content_id if sound is mapping else '')
+       or trigger.event.data.get('sound_url', '') }}
+  sound_type: >-
+    {{ (sound.media_content_type if sound is mapping else '') or 'music' }}
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: ring
+          - condition: template
+            value_template: "{{ speaker != '' and sound_id != '' }}"
+        sequence:
+          - action: media_player.play_media
+            target:
+              entity_id: "{{ speaker }}"
+            data:
+              media_content_id: "{{ sound_id }}"
+              media_content_type: "{{ sound_type }}"
+      - conditions:
+          - condition: trigger
+            id: stop
+          - condition: template
+            value_template: "{{ speaker != '' }}"
+        sequence:
+          - action: media_player.media_stop
+            target:
+              entity_id: "{{ speaker }}"
+      - conditions:
+          - condition: trigger
+            id: clock
+          - condition: template
+            value_template: "{{ lamp != '' }}"
+        sequence:
+          - action: homeassistant.toggle
+            target:
+              entity_id: "{{ lamp }}"

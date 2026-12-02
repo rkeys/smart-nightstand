@@ -15,9 +15,8 @@ On the knob's device page in Home Assistant, under **Configuration**. They're sa
 | --- | --- |
 | Pi address | Where the Pi is. Defaults to `bedroom-pi.local`; use the Pi's IP address if the knob can't find it by name. |
 | Pi pairing key | The key the Pi's installer showed at the end. To see it again, run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi. |
-| Alarm speaker | Optional. A `media_player` entity to play the alarm on. |
-| Alarm sound | Optional. What the alarm speaker plays: a URL or a media ID. Empty plays the Pi's `~/alarm.mp3`. |
-| Clock press | Optional. A light or script that a click on the clock page toggles. |
+
+The alarm speaker, alarm sound and bedside lamp are set in the blueprint ([home-assistant/nightstand_knob_blueprint.yaml](../home-assistant/nightstand_knob_blueprint.yaml)), which acts on the events the knob sends.
 
 Under **Controls** are the alarm time, the alarm on/off switch and **Skip weekends**, which turns the alarm off Friday at noon and back on Sunday at noon. The screen backlight and the dial show up there too.
 

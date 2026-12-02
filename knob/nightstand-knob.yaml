@@ -2,15 +2,14 @@
 # CrowPanel 1.28inch-HMI ESP32 Rotary Display (ESP32-S3, 240x240 round screen).
 #
 # The knob talks to the Bedroom Pi directly over the home network (see
-# ../pi/bedroom_pi.py). Home Assistant gives it the time and, if you set them
-# up, plays the alarm on a speaker, toggles a lamp and shows a calendar.
+# ../pi/bedroom_pi.py). Home Assistant gives it the time and can show a
+# calendar. The knob also sends Home Assistant events (alarm, snooze, resume,
+# off, clock press); the blueprint in ../home-assistant uses them to play the
+# alarm on a speaker and toggle a lamp.
 #
 # Settings you change in Home Assistant, on the knob's device page:
 #   Pi address        where the Pi is (default bedroom-pi.local)
 #   Pi pairing key    from the Pi: bash install.sh --show-key
-#   Alarm speaker     optional: a media_player entity to play the alarm on
-#   Alarm sound       optional: what that speaker plays (default: the Pi's sound)
-#   Clock press       optional: a light or script a press on the clock page toggles
 #   Skip weekends     turns the alarm off Friday noon to Sunday noon
 
 esphome:
@@ -234,33 +233,6 @@ text:
     initial_value: ""
     on_value:
       - lambda: id(pi_auth_failed) = false;
-  - platform: template
-    id: alarm_speaker
-    name: "Alarm speaker"
-    icon: mdi:speaker
-    entity_category: config
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: ""
-  - platform: template
-    id: alarm_sound
-    name: "Alarm sound"
-    icon: mdi:music-note
-    entity_category: config
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: ""
-  - platform: template
-    id: clock_press
-    name: "Clock press"
-    icon: mdi:lightbulb-night
-    entity_category: config
-    mode: text
-    optimistic: true
-    restore_value: true
-    initial_value: ""
 
 globals:
   # The dial's running total last time it changed, and the clicks since
@@ -428,9 +400,12 @@ datetime:
             - lambda: |-
                 id(alarm_phase) = 1;
                 id(snooze_count) = 0;
-            # For your own automations, for example a sunrise light
+            # For the blueprint (alarm speaker) and your own automations, for
+            # example a sunrise light. sound_url is the Pi's alarm sound.
             - homeassistant.event:
                 event: esphome.nightstand_alarm
+                data:
+                  sound_url: !lambda return id(pi_sound_url);
             # Backup for the Pi's own timer; it rings once either way
             - script.execute:
                 id: pi_post
@@ -554,10 +529,9 @@ script:
       - light.turn_off: backlight
       - script.execute: return_home
 
-  # Shows the clock page with the screen on while the alarm rings, and plays
-  # it on the speaker in Home Assistant if one is set. If nobody snoozes or
-  # stops it within 10 minutes, it's turned off. That matches the Pi's
-  # max_minutes, so the Pi, the speaker and the screen all stop together.
+  # Shows the clock page with the screen on while the alarm rings. If nobody
+  # snoozes or stops it within 10 minutes, it's turned off. That matches the
+  # Pi's max_minutes, so the Pi, the speaker and the screen all stop together.
   - id: ring_start
     then:
       - lvgl.tileview.select:
@@ -566,36 +540,7 @@ script:
       - script.execute: update_ui
       - script.execute: wake_screen
       - script.execute: ring_timeout
-      - script.execute: speaker_play
 
-  # The alarm on a speaker in Home Assistant: "Alarm sound", or the Pi's
-  # alarm sound if that's empty. Needs "Allow the device to perform Home
-  # Assistant actions" turned on for the knob.
-  - id: speaker_play
-    then:
-      - if:
-          condition:
-            lambda: |-
-              return !id(alarm_speaker).state.empty() &&
-                     !(id(alarm_sound).state.empty() && id(pi_sound_url).empty());
-          then:
-            - homeassistant.action:
-                action: media_player.play_media
-                data:
-                  entity_id: !lambda return id(alarm_speaker).state;
-                  media_content_id: !lambda |-
-                    return id(alarm_sound).state.empty() ? id(pi_sound_url) : id(alarm_sound).state;
-                  media_content_type: music
-  - id: speaker_stop
-    then:
-      - if:
-          condition:
-            lambda: return !id(alarm_speaker).state.empty();
-          then:
-            - homeassistant.action:
-                action: media_player.media_stop
-                data:
-                  entity_id: !lambda return id(alarm_speaker).state;
   - id: ring_timeout
     mode: restart
     then:
@@ -614,7 +559,6 @@ script:
           id: pi_post
           path: "/alarm/stop"
           payload: "{}"
-      - script.execute: speaker_stop
       - lambda: |-
           static const int lengths[] = {10, 5, 2, 1};
           id(snooze_minutes) = lengths[std::min(id(snooze_count), 3)];
@@ -637,6 +581,8 @@ script:
       - lambda: id(alarm_phase) = 1;
       - homeassistant.event:
           event: esphome.nightstand_alarm_resume
+          data:
+            sound_url: !lambda return id(pi_sound_url);
       - script.execute:
           id: pi_post
           path: "/alarm/ring"
@@ -652,7 +598,6 @@ script:
           id: pi_post
           path: "/alarm/stop"
           payload: "{}"
-      - script.execute: speaker_stop
       - lambda: |-
           id(alarm_phase) = 0;
           id(snooze_count) = 0;
@@ -1383,19 +1328,17 @@ binary_sensor:
             lambda: return !id(press_for_alarm) && id(screen_on) && id(current_page) == 1;
           then:
             - switch.toggle: alarm_enabled
-      # Clock page: toggles the light or script in "Clock press", for
-      # example a dim bedside lamp. Works with the screen dark too, so one
-      # click lights the lamp at night.
+      # Clock page: tells Home Assistant, where the blueprint toggles your
+      # bedside lamp. Works with the screen dark too, so one click lights the
+      # lamp at night.
       - if:
           condition:
             lambda: |-
-              return !id(press_for_alarm) && !id(clock_press).state.empty() &&
+              return !id(press_for_alarm) &&
                      lv_tileview_get_tile_active((lv_obj_t *) id(pages)) == (lv_obj_t *) id(tile_clock);
           then:
-            - homeassistant.action:
-                action: homeassistant.toggle
-                data:
-                  entity_id: !lambda return id(clock_press).state;
+            - homeassistant.event:
+                event: esphome.nightstand_clock_press
       # Pauses or resumes the meditation on screen if it's the one the Pi has
       # loaded; otherwise plays it, switching straight over.
       - if:
