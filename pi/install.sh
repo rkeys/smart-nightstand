@@ -99,10 +99,14 @@ pair_headphones() {
   [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le ${#found[@]} ] || return
   local mac
   mac=$(echo "${found[$((choice - 1))]}" | awk '{print $2}')
-  echo "Pairing $mac..."
-  bluetoothctl pair "$mac" || true
+  if bluetoothctl info "$mac" | grep -q "Paired: yes"; then
+    echo "Already paired."
+  else
+    echo "Pairing $mac (up to 30 seconds)..."
+    timeout 30 bluetoothctl pair "$mac" || true
+  fi
   bluetoothctl trust "$mac" >/dev/null || true
-  bluetoothctl connect "$mac" || true
+  timeout 15 bluetoothctl connect "$mac" >/dev/null 2>&1 || true
   if bluetoothctl info "$mac" | grep -q "Paired: yes"; then
     headphones+=("$mac")
     echo "Paired."
