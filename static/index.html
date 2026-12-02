@@ -123,6 +123,13 @@
       const CLOSE_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' +
         '<path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 ' +
         '6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+      // The page calls the firmware "Nightstand knob", but the knob reports
+      // its firmware ID. Match on the ID, so a knob that already has this
+      // firmware is offered an update that keeps its settings.
+      document.getElementById("installer").overrides = {
+        checkSameFirmware: (manifest, info) => info.firmware === "pi-and-dial.nightstand-knob",
+      };
+
       // "No port selected" lists drivers for USB chips this board doesn't
       // have. Its ESP32-S3 has USB built in and needs no driver, so say that.
       customElements.whenDefined("ewt-no-port-picked-dialog").then(() => {
@@ -191,6 +198,17 @@
             version.className = "friendly";
             version.textContent = `Firmware version ${info.version}`;
             item.append(name, version);
+          }
+
+          // Elsewhere (like "Your device is running ..."), show the firmware
+          // ID as its name. Changing the text in place is safe: the dialog
+          // writes the text again only when it changes.
+          const walker = document.createTreeWalker(this.shadowRoot, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            const node = walker.currentNode;
+            if (node.data.includes("pi-and-dial.nightstand-knob")) {
+              node.data = node.data.replaceAll("pi-and-dial.nightstand-knob", "Nightstand knob");
+            }
           }
 
           // After "Erase User Data", installing is two steps: erasing, then
