@@ -100,11 +100,11 @@
           <path d="M12 10v4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           <circle cx="12" cy="17.25" r="1.2" fill="currentColor"/>
         </svg>
-        <span id="unsupported-text">This browser can't install firmware. Open this page in Chrome or Edge on a computer.</span>
+        <span id="unsupported-text">This browser can't install firmware. Open this page in Chrome, Edge or Firefox on a computer.</span>
       </div>
     </div>
     <script>
-      // Installing needs Web Serial (Chrome or Edge on a computer) and HTTPS.
+      // Installing needs Web Serial (Chrome, Edge or Firefox on a computer) and HTTPS.
       if (!window.isSecureContext || !("serial" in navigator)) {
         document.getElementById("installer").hidden = true;
         document.getElementById("connect-disabled").hidden = false;
