@@ -25,12 +25,9 @@ show_key() {
   key=$(sed -n 's/^key = "\(.*\)"/\1/p' "$CONFIG")
   echo "Pairing key: ${BOLD}${ACCENT}${key}${OFF}"
   echo
-  echo "Save it somewhere safe, like your password manager. Anyone on your"
-  echo "Wi-Fi who has it can control the Pi."
-  echo
-  echo "Next, in Home Assistant: Settings > Devices & services > ESPHome, click"
-  echo "the knob, and paste the key into \"Pi pairing key\" under Configuration."
-  echo "To see the key again: bash ~/pi-and-dial/pi/install.sh --show-key"
+  echo "You'll use it in step 3 of the README. Save it somewhere safe, like"
+  echo "your password manager. Anyone on your Wi-Fi who has it can control"
+  echo "the Pi. To see it again: bash ~/pi-and-dial/pi/install.sh --show-key"
 }
 
 if [ "$1" = "--show-key" ]; then
@@ -339,6 +336,5 @@ echo
 show_key
 echo
 ip=$(hostname -I | awk '{print $1}')
-echo "If the knob says \"Pi not connected\", it can't find this Pi by its name,"
-echo "$(hostname).local. On the same page in Home Assistant, put $ip"
-echo "in \"Pi address\" under Configuration."
+echo "If the knob later says \"Pi not connected\", use this Pi's IP address,"
+echo "$ip, as the knob's Pi address (README step 3)."
