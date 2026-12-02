@@ -171,6 +171,55 @@
             headline.style.display = dialog.querySelector(":scope > ewt-page-progress") ? "none" : "";
           }
 
+          // The connected screen shows what the knob reports about itself: its
+          // network name and firmware ID ("nightstand-knob",
+          // "pi-and-dial.nightstand-knob 2026.12.01.2218 (ESP32-S3)"). For this
+          // firmware, say it in words instead. Other firmware is left as is.
+          const info = this._info;
+          const item = this._state === "DASHBOARD" && info?.firmware === "pi-and-dial.nightstand-knob" &&
+            dialog.querySelector(":scope > [slot=content] ew-list-item");
+          if (item && !item.querySelector(".friendly")) {
+            for (const old of item.querySelectorAll(':scope > [slot="headline"], :scope > [slot="supporting-text"]')) {
+              old.style.display = "none";
+            }
+            const name = document.createElement("div");
+            name.slot = "headline";
+            name.className = "friendly";
+            name.textContent = "Connected to your nightstand knob";
+            const version = document.createElement("div");
+            version.slot = "supporting-text";
+            version.className = "friendly";
+            version.textContent = `Firmware version ${info.version}`;
+            item.append(name, version);
+          }
+
+          // After "Erase User Data", installing is two steps: erasing, then
+          // writing. Number them, so "Installation complete" doesn't look like
+          // it came right after erasing.
+          const progress = dialog.querySelector(":scope > ewt-page-progress");
+          const flash = this._installState?.state;
+          if (progress && this._state === "INSTALL" && this._installErase) {
+            let lines = null;
+            if (flash === "erasing") {
+              lines = ["Step 1 of 2: Erasing the old firmware"];
+            } else if (flash === "writing" || (flash === "finished" && !this._client)) {
+              lines = [flash === "writing" ? "Step 2 of 2: Installing" : "Step 2 of 2: Wrapping up",
+                "This takes about 2 minutes. Keep this page in front so it doesn't slow down."];
+            }
+            if (lines) {
+              const key = lines.join("|");
+              if (this._stepKey !== key) {
+                this._stepKey = key;
+                this._stepLabel = document.createElement("span");
+                lines.forEach((line, i) => {
+                  if (i) this._stepLabel.append(document.createElement("br"), document.createElement("br"));
+                  this._stepLabel.append(line);
+                });
+              }
+              if (progress.label !== this._stepLabel) progress.label = this._stepLabel;
+            }
+          }
+
           if (this._state !== "ERROR") return;
           const actions = dialog.querySelector('[slot="actions"]');
           if (!actions || actions.querySelector(".reconnect")) return;
