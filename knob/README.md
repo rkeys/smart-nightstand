@@ -18,6 +18,8 @@ On the knob's device page in Home Assistant, under **Configuration**. They're sa
 
 The alarm speaker and sound, and the bedside lights, are set in the blueprint ([home-assistant/nightstand_knob_blueprint.yaml](../home-assistant/nightstand_knob_blueprint.yaml)), which acts on the events the knob sends.
 
+The knob fires these Home Assistant events, which your own automations can use too: `esphome.nightstand_alarm` (the alarm goes off), `esphome.nightstand_alarm_snooze`, `esphome.nightstand_alarm_resume` (it goes off again after a snooze), `esphome.nightstand_alarm_off` and `esphome.nightstand_clock_press` (a click on the clock page).
+
 Under **Controls** are the alarm time, the alarm on/off switch and **Skip weekends**, which turns the alarm off Friday at noon and back on Sunday at noon. The screen backlight and the dial show up there too.
 
 **Screen brightness:** 60% when it's bright in the room, 25% when it's dark. By default that follows the sun (`sun.sun`). If a `binary_sensor.nightstand_bright_screen` exists in Home Assistant, the knob follows that instead, and anything but `on` means dim.

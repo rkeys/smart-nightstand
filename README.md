@@ -34,10 +34,6 @@ If you want them, you can also add a calendar page and have a click on the clock
 
 For meditations, the knob talks to the Pi directly. Home Assistant isn't in the middle, so they keep working if it goes down. The alarm is different: the knob keeps the time and goes off on its own, but the sound plays through Home Assistant. **If your Wi-Fi or Home Assistant is down in the morning, the alarm won't make a sound.** The knob has no speaker of its own.
 
-If you want a backup, a small buzzer wired to the knob would still go off with the Wi-Fi down. A buzzer or speaker plugged into the Pi would cover Home Assistant being down, but not the Wi-Fi, because the knob reaches the Pi over Wi-Fi. I haven't built either one.
-
-Every message from the knob to the Pi is signed with a pairing key the Pi makes during setup, so nothing else on your Wi-Fi can control the Pi.
-
 ## Setup
 
 There are three parts: the Pi, the knob, and Home Assistant.
@@ -106,11 +102,7 @@ You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
 **Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
 
-**Choose when the screen is bright.** The screen is brighter while the sun is up and dims at night. To pick your own rule, make a template binary sensor helper in Home Assistant called "Nightstand bright screen". Mine is on while the sun is up or a bedroom light is on. The knob follows it as soon as it exists.
-
 **Skip weekends** is on to start. Your alarm turns itself off Friday at noon and back on Sunday at noon. If you need an alarm every day, turn it off.
-
-And if you like building your own automations, the knob tells Home Assistant when the alarm goes off, snoozes, starts again and turns off, and when you click on the clock page (`esphome.nightstand_alarm`, `esphome.nightstand_alarm_snooze`, `esphome.nightstand_alarm_resume`, `esphome.nightstand_alarm_off` and `esphome.nightstand_clock_press`). I use the first one to fade my bedside light up like a sunrise.
 
 ## Using it
 
@@ -124,7 +116,7 @@ Swipe left and right to move between pages. The screen goes dark a few seconds a
 | Volume (while one's playing) | Changes the headphone volume | |
 | Calendar (if you added it) | Scrolls | |
 
-The meditation list gets shuffled into a new order every day at noon, so you're not always starting with the same one. The buttons on your headphones skip between them too.
+The meditation list gets shuffled into a new order every day at noon, so you're not always starting with the same one.
 
 ## Updating
 
