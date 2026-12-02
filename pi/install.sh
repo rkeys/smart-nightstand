@@ -159,7 +159,7 @@ if [ ! -f "$CONFIG" ] || [ "$1" = "--setup" ]; then
   headphones=()
   while true; do
     pair_headphones
-    read -rp "Add another pair of headphones (tried in order)? [y/N] " more
+    read -rp "Add a backup pair, used when these aren't around? [y/N] " more
     [[ "$more" =~ ^[Yy] ]] || break
   done
   choose_speaker
