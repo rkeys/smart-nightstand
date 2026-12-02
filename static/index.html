@@ -258,7 +258,25 @@
             }
           }
 
-          if (this._state !== "ERROR") return;
+          // "Failed to initialize" means the installer couldn't reach the
+          // knob: most often a cable pulled out mid-install or one that only
+          // charges. Its own advice (hold BOOT, click INSTALL) rarely fits this
+          // board, so say what to try instead.
+          const failed = this._state === "INSTALL" && this._installState?.state === "error";
+          const message = failed && dialog.querySelector(":scope > ewt-page-message");
+          if (message && /^Failed to initialize/.test(this._installState.message || "")) {
+            if (!this._reachLabel) {
+              this._reachLabel = document.createElement("span");
+              const strong = document.createElement("strong");
+              strong.textContent = "Reconnect";
+              this._reachLabel.append("Couldn't reach the knob. Check that it's still plugged in, then click ",
+                strong, ". If it keeps happening, try a different USB cable or port.");
+            }
+            if (message.label !== this._reachLabel) message.label = this._reachLabel;
+          }
+
+          // Error screens get Reconnect: close the dialog and start Connect again.
+          if (this._state !== "ERROR" && !failed) return;
           const actions = dialog.querySelector('[slot="actions"]');
           if (!actions || actions.querySelector(".reconnect")) return;
           const reconnect = document.createElement("ew-text-button");
