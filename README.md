@@ -32,7 +32,9 @@ If you want them, you can also add a calendar page and have a click on the clock
    └──> Home Assistant: time, the alarm speaker, and the optional lamp and calendar
 ```
 
-For meditations, the knob talks to the Pi directly. Home Assistant isn't in the middle, so they keep working if it goes down. The alarm is different: the knob keeps the time and goes off on its own, but the sound plays through Home Assistant, so it needs your Wi-Fi and Home Assistant to be up.
+For meditations, the knob talks to the Pi directly. Home Assistant isn't in the middle, so they keep working if it goes down. The alarm is different: the knob keeps the time and goes off on its own, but the sound plays through Home Assistant. **If your Wi-Fi or Home Assistant is down in the morning, the alarm won't make a sound.** The knob has no speaker of its own.
+
+If you want a backup, a small buzzer wired to the knob would still go off with the Wi-Fi down. A buzzer or speaker plugged into the Pi would cover Home Assistant being down, but not the Wi-Fi, because the knob reaches the Pi over Wi-Fi. I haven't built either one.
 
 Every message from the knob to the Pi is signed with a pairing key the Pi makes during setup, so nothing else on your Wi-Fi can control the Pi.
 
