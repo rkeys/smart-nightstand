@@ -90,6 +90,30 @@
             "This page needs to be opened over HTTPS to install firmware.";
         }
       }
+
+      // When the knob disconnects (or another error shows), the installer's
+      // dialog only offers Close. Add a Reconnect button next to it that
+      // closes the dialog and starts Connect again.
+      customElements.whenDefined("ewt-install-dialog").then(() => {
+        const Dialog = customElements.get("ewt-install-dialog");
+        const updated = Dialog.prototype.updated;
+        Dialog.prototype.updated = function (changed) {
+          if (updated) updated.call(this, changed);
+          if (this._state !== "ERROR") return;
+          const actions = this.shadowRoot.querySelector('[slot="actions"]');
+          if (!actions || actions.querySelector(".reconnect")) return;
+          const button = document.createElement("ew-text-button");
+          button.className = "reconnect";
+          button.textContent = "Reconnect";
+          button.addEventListener("click", () => {
+            this.addEventListener("closed", () => {
+              document.querySelector("#installer .go").click();
+            }, { once: true });
+            this._closeDialog();
+          });
+          actions.append(button);
+        };
+      });
     </script>
     <p>Then add the knob in Home Assistant within 15 minutes and pick up the setup in the
       <a href="https://github.com/rkeys/pi-and-dial#3-home-assistant">README</a>.</p>
