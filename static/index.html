@@ -164,6 +164,13 @@
             dialog.append(x);
           }
 
+          // On progress screens (preparing, erasing, writing), the text under
+          // the spinner says what's happening, so the heading only repeats it.
+          const headline = dialog.querySelector(':scope > div[slot="headline"]');
+          if (headline) {
+            headline.style.display = dialog.querySelector(":scope > ewt-page-progress") ? "none" : "";
+          }
+
           if (this._state !== "ERROR") return;
           const actions = dialog.querySelector('[slot="actions"]');
           if (!actions || actions.querySelector(".reconnect")) return;
