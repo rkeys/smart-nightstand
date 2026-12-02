@@ -78,9 +78,15 @@ pair_headphones() {
   echo "until the light flashes white. Use a pair that isn't on your Apple ID,"
   echo "or your iPhone and Mac will keep taking them back.)"
   read -r
-  echo "Looking for headphones for 20 seconds..."
   bluetoothctl power on >/dev/null
-  bluetoothctl --timeout 20 scan on >/dev/null 2>&1 || true
+  bluetoothctl --timeout 20 scan on >/dev/null 2>&1 &
+  local scan=$! s
+  for ((s = 20; s > 0; s--)); do
+    printf '\rLooking for headphones... %2d ' "$s"
+    sleep 1
+  done
+  wait "$scan" || true
+  printf '\rLooking for headphones... done.\n'
   # Named devices only; unnamed ones show their address as the name.
   mapfile -t found < <(bluetoothctl devices |
     awk '$1 == "Device" && $3 != "" { name = $3; for (i = 4; i <= NF; i++) name = name " " $i;
@@ -103,7 +109,9 @@ pair_headphones() {
     echo "Already paired."
   else
     echo "Pairing $mac (up to 30 seconds)..."
-    timeout 30 bluetoothctl pair "$mac" || true
+    # bluetoothctl also prints every nearby device it sees; the check below
+    # says whether pairing worked.
+    timeout 30 bluetoothctl pair "$mac" >/dev/null 2>&1 || true
   fi
   bluetoothctl trust "$mac" >/dev/null || true
   timeout 15 bluetoothctl connect "$mac" >/dev/null 2>&1 || true
