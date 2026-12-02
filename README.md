@@ -58,7 +58,7 @@ git clone https://github.com/rkeys/pi-and-dial.git
 bash pi-and-dial/pi/install.sh
 ```
 
-The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you a **pairing key**. Save it somewhere safe, like your password manager. You'll need it in step 3, and anyone on your Wi-Fi who has it can control the Pi.
+The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you the Pi's **address** and a **pairing key**. Save both somewhere safe, like your password manager. You'll need them in step 3, and anyone on your Wi-Fi who has the key can control the Pi.
 
 Last thing on the Pi: copy over an MP3 for your alarm sound, plus your meditations. From a Mac, for example:
 

@@ -21,13 +21,15 @@ else
 fi
 
 show_key() {
-  local key
+  local key ip
   key=$(sed -n 's/^key = "\(.*\)"/\1/p' "$CONFIG")
+  ip=$(hostname -I | awk '{print $1}')
+  echo "Pi address:  ${BOLD}$(hostname).local${OFF}  (IP address: ${BOLD}${ip}${OFF})"
   echo "Pairing key: ${BOLD}${ACCENT}${key}${OFF}"
   echo
-  echo "You'll use it in step 3 of the README. Save it somewhere safe, like"
-  echo "your password manager. Anyone on your Wi-Fi who has it can control"
-  echo "the Pi. To see it again: bash ~/pi-and-dial/pi/install.sh --show-key"
+  echo "You'll use both in step 3 of the README, so save them somewhere safe,"
+  echo "like your password manager. Anyone on your Wi-Fi who has the key can"
+  echo "control the Pi. To see them again: bash ~/pi-and-dial/pi/install.sh --show-key"
 }
 
 if [ "$1" = "--show-key" ]; then
@@ -334,7 +336,3 @@ grep -q '^headphones = \[\]' "$CONFIG" && \
 echo "Put meditations (MP3, M4A, FLAC, OGG, OPUS or WAV) in ~/Music."
 echo
 show_key
-echo
-ip=$(hostname -I | awk '{print $1}')
-echo "If the knob later says \"Pi not connected\", use this Pi's IP address,"
-echo "$ip, as the knob's Pi address (README step 3)."
