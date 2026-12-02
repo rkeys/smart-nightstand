@@ -12,10 +12,12 @@
     :root {
       --paper: #F5EFE2; --sand: #DDD0BA; --ink: #2C1F14; --muted: #6B5A48;
       --terracotta: #C4603A;
+      --raised: #FBF7EE;   /* dialogs, a step lighter than the page */
+      --scrim: #2C1F14;    /* dims the page behind a dialog */
       color-scheme: light dark;
     }
     @media (prefers-color-scheme: dark) {
-      :root { --paper: #2C1F14; --sand: #46352A; --ink: #F5EFE2; --muted: #DDD0BA; --terracotta: #D9805C; }
+      :root { --paper: #2C1F14; --sand: #46352A; --ink: #F5EFE2; --muted: #DDD0BA; --terracotta: #D9805C; --raised: #4A382B; --scrim: #0E0906; }
     }
     * { box-sizing: border-box; }
     body {
@@ -53,6 +55,28 @@
     }
     .callout svg { flex: none; color: var(--terracotta); margin-top: 2px; }
     a { color: var(--terracotta); font-weight: 700; }
+
+    /* The installer's dialogs, in the page's colors and fonts */
+    ewt-install-dialog, ewt-no-port-picked-dialog {
+      --roboto-font: "Space Grotesk", system-ui, sans-serif;
+      --text-color: var(--muted);
+      --danger-color: var(--terracotta);
+      --md-sys-color-primary: var(--terracotta);
+      --md-sys-color-on-primary: #F5EFE2;
+      --md-sys-color-error: var(--terracotta);
+      --md-sys-color-surface: var(--raised);
+      --md-sys-color-surface-container: var(--raised);
+      --md-sys-color-surface-container-high: var(--raised);
+      --md-sys-color-surface-container-highest: var(--sand);
+      --md-sys-color-secondary-container: var(--sand);
+      --md-sys-color-on-surface: var(--ink);
+      --md-sys-color-on-surface-variant: var(--muted);
+      --md-sys-color-scrim: var(--scrim);
+      --md-sys-typescale-headline-font: "Fraunces", Georgia, serif;
+      --md-dialog-headline-font: "Fraunces", Georgia, serif;
+      --md-dialog-headline-weight: 800;
+      --md-dialog-container-shape: 20px;
+    }
   </style>
 </head>
 <body>
@@ -91,46 +115,67 @@
         }
       }
 
-      // The installer's dialog has no way out while it's connecting, and only
-      // Close when the knob disconnects or another error shows. Add Cancel
-      // to the first and Reconnect (close, then Connect again) to the second.
+      // The installer's dialog only has a close button on some screens. Add
+      // one (top right, like its own) to every screen that doesn't, so
+      // nobody gets stuck on Connecting or Preparing. Stopping while it's
+      // writing asks first. Error screens also get Reconnect (close, then
+      // Connect again) next to Close.
+      const CLOSE_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 ' +
+        '6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
+      // "No port selected" lists drivers for USB chips this board doesn't
+      // have. Its ESP32-S3 has USB built in and needs no driver, so say that.
+      customElements.whenDefined("ewt-no-port-picked-dialog").then(() => {
+        const NoPort = customElements.get("ewt-no-port-picked-dialog");
+        const updated = NoPort.prototype.updated;
+        NoPort.prototype.updated = function (changed) {
+          if (updated) updated.call(this, changed);
+          for (const item of this.shadowRoot.querySelectorAll("ol > li")) {
+            if (!item.textContent.includes("right drivers")) continue;
+            item.innerHTML = "This knob doesn't need a driver. It uses the ESP32-S3's " +
+              "built-in USB, which shows up as <strong>USB JTAG/serial debug unit</strong> " +
+              "on Mac, Windows 10 or later, and Linux.";
+          }
+        };
+      });
+
       customElements.whenDefined("ewt-install-dialog").then(() => {
         const Dialog = customElements.get("ewt-install-dialog");
         const updated = Dialog.prototype.updated;
-        const textButton = (label, onClick) => {
-          const button = document.createElement("ew-text-button");
-          button.textContent = label;
-          button.addEventListener("click", onClick);
-          return button;
-        };
         Dialog.prototype.updated = function (changed) {
           if (updated) updated.call(this, changed);
           const dialog = this.shadowRoot.querySelector("ew-dialog");
           if (!dialog) return;
 
-          const connecting = this._client === undefined && !this._error &&
-            this._state !== "INSTALL" && this._state !== "LOGS";
-          let cancel = dialog.querySelector(":scope > .cancel-connect");
-          if (connecting && !cancel) {
-            cancel = document.createElement("div");
-            cancel.slot = "actions";
-            cancel.className = "cancel-connect";
-            cancel.append(textButton("Cancel", () => this._closeDialog()));
-            dialog.append(cancel);
-          } else if (!connecting && cancel) {
-            cancel.remove();
+          const ours = dialog.querySelector(":scope > .x-close");
+          const builtIn = dialog.querySelector(':scope > ew-icon-button[slot="headline"]:not(.x-close)');
+          if (builtIn && ours) ours.remove();
+          if (!builtIn && !ours) {
+            const x = document.createElement("ew-icon-button");
+            x.slot = "headline";
+            x.className = "x-close";
+            x.setAttribute("aria-label", "Close");
+            x.innerHTML = CLOSE_ICON;
+            x.addEventListener("click", () => {
+              const flashing = ["erasing", "writing"].includes(this._installState?.state);
+              if (flashing && !confirm("Stop installing? The knob won't work until you install again.")) return;
+              this._closeDialog();
+            });
+            dialog.append(x);
           }
 
           if (this._state !== "ERROR") return;
-          const actions = dialog.querySelector('[slot="actions"]:not(.cancel-connect)');
+          const actions = dialog.querySelector('[slot="actions"]');
           if (!actions || actions.querySelector(".reconnect")) return;
-          const reconnect = textButton("Reconnect", () => {
+          const reconnect = document.createElement("ew-text-button");
+          reconnect.className = "reconnect";
+          reconnect.textContent = "Reconnect";
+          reconnect.addEventListener("click", () => {
             this.addEventListener("closed", () => {
               document.querySelector("#installer .go").click();
             }, { once: true });
             this._closeDialog();
           });
-          reconnect.className = "reconnect";
           actions.append(reconnect);
         };
       });
