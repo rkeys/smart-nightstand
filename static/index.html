@@ -166,9 +166,10 @@
             page.style.margin = "auto";
           }
           // Text screens (like Confirm) wrap at the same width, so the size
-          // doesn't jump between Confirm and the steps after it.
+          // doesn't jump between Confirm and the steps after it. Menus (like the
+          // connected screen's) are left alone: they run edge to edge.
           for (const text of dialog.querySelectorAll(":scope > div[slot=content]")) {
-            text.style.maxWidth = "352px";
+            text.style.maxWidth = text.querySelector("ew-list") ? "" : "352px";
           }
 
           const ours = dialog.querySelector(":scope > .x-close");
