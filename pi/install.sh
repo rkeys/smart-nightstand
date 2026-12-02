@@ -3,8 +3,8 @@
 #
 #   bash install.sh             First time: installs everything and asks a few
 #                               questions. After a git pull: updates.
-#   bash install.sh --setup     Asks the questions again (new headphones,
-#                               speaker, or pairing key).
+#   bash install.sh --setup     Asks the questions again (new headphones
+#                               or pairing key).
 #   bash install.sh --show-key  Shows the pairing key for the knob.
 set -e
 cd "$(dirname "$0")"
@@ -134,7 +134,7 @@ fi
 echo
 run_step "Checking for package updates" sudo apt-get update -qq
 run_step "Installing the music player|Installing Bluetooth audio|Installing tools for album art|Still installing, nearly there" \
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mpd mpc mpv pipewire \
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mpd mpc pipewire \
   pipewire-pulse wireplumber libspa-0.2-bluetooth pulseaudio-utils bluez mpdris2 \
   python3-mutagen python3-pil
 run_step "Letting the Pi's services run at boot" system_setup
@@ -212,34 +212,6 @@ pair_headphones() {
   fi
 }
 
-choose_speaker() {
-  speaker=""
-  echo
-  echo "The alarm can play on a speaker plugged into the Pi (headphone jack or"
-  echo "USB), or on a speaker in Home Assistant (set up later, in the README extras)."
-  echo "Only a speaker plugged into the Pi rings when Wi-Fi is down."
-  local answer
-  read -rp "Is a speaker plugged into the Pi? [y/N] " answer
-  [[ "$answer" =~ ^[Yy] ]] || return 0
-  mapfile -t sinks < <(pactl list short sinks | awk '$2 !~ /^bluez_output/ {print $2}')
-  if [ ${#sinks[@]} -eq 0 ]; then
-    echo "No speaker found. Plug it in and run: bash install.sh --setup"
-    return 0
-  fi
-  local i=1
-  for sink in "${sinks[@]}"; do
-    echo "  $i) $sink"
-    i=$((i + 1))
-  done
-  echo "(On a Pi 3 or 4, the headphone jack is the one with \"platform\" or"
-  echo "\"stereo-fallback\" in its name. A USB speaker has \"usb\" in it.)"
-  local choice
-  read -rp "Which one? (number) " choice
-  if [[ "$choice" =~ ^[0-9]+$ ]] && [ "$choice" -ge 1 ] && [ "$choice" -le ${#sinks[@]} ]; then
-    speaker=${sinks[$((choice - 1))]}
-  fi
-}
-
 if [ ! -f "$CONFIG" ] || [ "$1" = "--setup" ]; then
   key=""
   [ -f "$CONFIG" ] && key=$(sed -n 's/^key = "\([0-9a-f]*\)"$/\1/p' "$CONFIG")
@@ -251,7 +223,6 @@ if [ ! -f "$CONFIG" ] || [ "$1" = "--setup" ]; then
     read -rp "Add a backup pair, used when these aren't around? [y/N] " more
     [[ "$more" =~ ^[Yy] ]] || break
   done
-  choose_speaker
 
   # Leaves any other settings at their defaults; see config.example.toml.
   {
@@ -261,12 +232,6 @@ if [ ! -f "$CONFIG" ] || [ "$1" = "--setup" ]; then
     echo "[api]"
     echo "key = \"$key\""
     echo "port = 8080"
-    echo
-    echo "[alarm]"
-    echo "speaker_sink = \"$speaker\""
-    echo "sound = \"~/alarm.mp3\""
-    echo "volume = 60"
-    echo "max_minutes = 10"
     echo
     echo "[meditations]"
     echo "volume = 50"
@@ -328,9 +293,6 @@ echo "   ${ACCENT}'${border// /-}'${OFF}"
 confetti 2
 echo
 
-if [ ! -f ~/alarm.mp3 ]; then
-  echo "Copy an MP3 alarm sound to ~/alarm.mp3 (it rings with nothing until you do)."
-fi
 grep -q '^headphones = \[\]' "$CONFIG" && \
   echo "No headphones yet: run bash install.sh --setup to pair them."
 echo "Put meditations (MP3, M4A, FLAC, OGG, OPUS or WAV) in ~/Music."

@@ -1,11 +1,11 @@
 # Nightstand knob: clock, alarm, meditations and calendar on an Elecrow
 # CrowPanel 1.28inch-HMI ESP32 Rotary Display (ESP32-S3, 240x240 round screen).
 #
-# The knob talks to the Bedroom Pi directly over the home network (see
-# ../pi/bedroom_pi.py). Home Assistant gives it the time and can show a
-# calendar. The knob also sends Home Assistant events (alarm, snooze, resume,
-# off, clock press); the blueprint in ../home-assistant uses them to play the
-# alarm on a speaker and toggle a lamp.
+# Meditations play through the Bedroom Pi, which the knob talks to directly
+# over the home network (see ../pi/bedroom_pi.py). Home Assistant gives the
+# knob the time and can show a calendar. The knob also sends Home Assistant
+# events (alarm, snooze, resume, off, clock press); the blueprint in
+# ../home-assistant uses them to play the alarm on a speaker and toggle a lamp.
 #
 # Settings you change in Home Assistant, on the knob's device page:
 #   Pi address        where the Pi is (default bedroom-pi.local)
@@ -365,10 +365,6 @@ globals:
     type: bool
     restore_value: false
     initial_value: "false"
-  # Address of the Pi's alarm sound, for a speaker in Home Assistant
-  - id: pi_sound_url
-    type: std::string
-    restore_value: false
   # Skip weekends: the Friday (days since 1970) of the last weekend handled,
   # and whether that weekend turned the alarm off. Kept through restarts.
   - id: weekend_handled
@@ -391,7 +387,6 @@ datetime:
     time_id: ha_time
     on_value:
       - script.execute: update_ui
-      - script.execute: send_alarm
     on_time:
       - if:
           condition:
@@ -400,17 +395,15 @@ datetime:
             - lambda: |-
                 id(alarm_phase) = 1;
                 id(snooze_count) = 0;
-            # For the blueprint (alarm speaker) and your own automations, for
-            # example a sunrise light. sound_url is the Pi's alarm sound.
+            # The blueprint plays the alarm on a speaker when this arrives.
+            # Your own automations can use it too, for example a sunrise light.
             - homeassistant.event:
                 event: esphome.nightstand_alarm
-                data:
-                  sound_url: !lambda return id(pi_sound_url);
-            # Backup for the Pi's own timer; it rings once either way
+            # Stop any meditation, so it isn't still playing in the headphones
             - script.execute:
                 id: pi_post
-                path: "/alarm/ring"
-                payload: '{"scheduled": true}'
+                path: "/meditation"
+                payload: '{"action": "stop"}'
             - script.execute: ring_start
 
 switch:
@@ -421,10 +414,8 @@ switch:
     restore_mode: RESTORE_DEFAULT_OFF
     on_turn_on:
       - script.execute: update_ui
-      - script.execute: send_alarm
     on_turn_off:
       - script.execute: update_ui
-      - script.execute: send_alarm
       - if:
           condition:
             lambda: return id(alarm_phase) != 0;
@@ -530,8 +521,8 @@ script:
       - script.execute: return_home
 
   # Shows the clock page with the screen on while the alarm rings. If nobody
-  # snoozes or stops it within 10 minutes, it's turned off. That matches the
-  # Pi's max_minutes, so the Pi, the speaker and the screen all stop together.
+  # snoozes or stops it within 10 minutes, it's turned off, which also stops
+  # the speaker.
   - id: ring_start
     then:
       - lvgl.tileview.select:
@@ -555,10 +546,6 @@ script:
   - id: alarm_snooze
     then:
       - script.stop: ring_timeout
-      - script.execute:
-          id: pi_post
-          path: "/alarm/stop"
-          payload: "{}"
       - lambda: |-
           static const int lengths[] = {10, 5, 2, 1};
           id(snooze_minutes) = lengths[std::min(id(snooze_count), 3)];
@@ -581,12 +568,6 @@ script:
       - lambda: id(alarm_phase) = 1;
       - homeassistant.event:
           event: esphome.nightstand_alarm_resume
-          data:
-            sound_url: !lambda return id(pi_sound_url);
-      - script.execute:
-          id: pi_post
-          path: "/alarm/ring"
-          payload: "{}"
       - script.execute: ring_start
 
   # Ends the ringing or snooze for the day. The alarm stays set for tomorrow.
@@ -594,10 +575,6 @@ script:
     then:
       - script.stop: snooze_timer
       - script.stop: ring_timeout
-      - script.execute:
-          id: pi_post
-          path: "/alarm/stop"
-          payload: "{}"
       - lambda: |-
           id(alarm_phase) = 0;
           id(snooze_count) = 0;
@@ -653,20 +630,6 @@ script:
                 request_headers:
                   Content-Type: application/json
 
-  # Sends the alarm time and on/off state. Also runs every minute, so the Pi
-  # catches up after a restart or a missed change.
-  - id: send_alarm
-    mode: queued
-    max_runs: 3
-    then:
-      - script.execute:
-          id: pi_post
-          path: "/alarm"
-          payload: !lambda |-
-            return str_sprintf("{\"time\": \"%02d:%02d:%02d\", \"enabled\": %s}",
-                               id(alarm_time).hour, id(alarm_time).minute, id(alarm_time).second,
-                               id(alarm_enabled).state ? "true" : "false");
-
   # Asks the Pi what's playing, the headphone volume, and whether the
   # meditation list changed. Runs every 2 seconds.
   - id: poll_pi
@@ -718,7 +681,6 @@ script:
                                                                      : std::to_string(m["volume"].as<int>());
                           std::string playing = text(m["id"], "None");
                           std::string state = text(m["state"], "stopped");
-                          id(pi_sound_url) = text(root["sound_url"], "");
                           // Volume first: the state's handlers read it
                           if (id(med_volume).state != volume) id(med_volume).publish_state(volume);
                           if (id(med_playing_id).state != playing) id(med_playing_id).publish_state(playing);
@@ -1202,9 +1164,6 @@ interval:
   - interval: 2s
     then:
       - script.execute: poll_pi
-  - interval: 60s
-    then:
-      - script.execute: send_alarm
 
 sensor:
   - platform: rotary_encoder

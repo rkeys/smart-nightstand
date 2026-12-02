@@ -20,26 +20,25 @@ If you want them, you can also add a calendar page and have a click on the clock
 | microSD card and the Pi's power supply | Use the official power supply. A weak one makes the Pi drop Wi-Fi. |
 | [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is the knob. It's an ESP32-S3 with a round touchscreen and a dial. Other ESP32 boards might work if you rewrite the screen and dial settings, but I haven't tried. |
 | Bluetooth headphones | I use AirPods. |
-| A speaker for the alarm | Either a speaker Home Assistant can play to (Sonos, Nest and so on) or one plugged into the Pi. More on that below. |
-| Home Assistant | The knob gets the time from it, plus the optional speaker, lamp and calendar. |
+| A speaker for the alarm | Any speaker Home Assistant can play to, like a Sonos, a Google Nest or a smart display. |
+| Home Assistant | The knob gets the time from it, and it plays the alarm on your speaker. It also runs the optional lamp and calendar. |
 
 \* That's an affiliate link, so I earn a small commission if you buy through it, at no extra cost to you. Thank you for supporting my work!
-
-**Picking a speaker.** A speaker plugged into the Pi (headphone jack or USB) rings even when your Wi-Fi or Home Assistant is down, because the Pi keeps its own copy of the alarm. A speaker in Home Assistant needs both to be working. I haven't tested the plugged-in option since I don't have a speaker for it. Also worth knowing: the Pi Zero 2 W and Pi 5 don't have a headphone jack, so you'd need a USB speaker or a USB audio adapter.
 
 ## How it fits together
 
 ```
  knob ──── your Wi-Fi ────> Pi ── Bluetooth ──> headphones
-   │                         └── headphone jack or USB ──> speaker (optional)
-   └──> Home Assistant: time, and the optional speaker, lamp and calendar
+   └──> Home Assistant: time, the alarm speaker, and the optional lamp and calendar
 ```
 
-The knob talks to the Pi directly. Home Assistant isn't in the middle, so your alarm and meditations keep working if it goes down. Every message from the knob is signed with a pairing key the Pi makes during setup, so nothing else on your Wi-Fi can control the Pi.
+For meditations, the knob talks to the Pi directly. Home Assistant isn't in the middle, so they keep working if it goes down. The alarm is different: the knob keeps the time and goes off on its own, but the sound plays through Home Assistant, so it needs your Wi-Fi and Home Assistant to be up.
+
+Every message from the knob to the Pi is signed with a pairing key the Pi makes during setup, so nothing else on your Wi-Fi can control the Pi.
 
 ## Setup
 
-There are three parts: the Pi, the knob, and one step in Home Assistant.
+There are three parts: the Pi, the knob, and Home Assistant.
 
 ### 1. The Pi
 
@@ -60,10 +59,9 @@ bash pi-and-dial/pi/install.sh
 
 The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you the Pi's **address** and a **pairing key**. Save both somewhere safe, like your password manager. You'll need them in step 3, and anyone on your Wi-Fi who has the key can control the Pi.
 
-Last thing on the Pi: copy over an MP3 for your alarm sound, plus your meditations. From a Mac, for example:
+Last thing on the Pi: copy over your meditations. From a Mac, for example:
 
 ```sh
-scp my-alarm.mp3 <your user>@bedroom-pi.local:alarm.mp3
 rsync -av ~/Meditations/ <your user>@bedroom-pi.local:Music/
 ```
 
@@ -89,18 +87,19 @@ If the knob says "Pi not connected", it can't find the Pi by its name, `bedroom-
 
 Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
 
+Last, pick the speaker for your alarm. Add the blueprint with this button, then click **Create automation**:
+
+[![Add the blueprint to your Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Frkeys%2Fpi-and-dial%2Fblob%2Fmain%2Fhome-assistant%2Fnightstand_knob_blueprint.yaml)
+
+- **Knob:** your nightstand knob.
+- **Alarm speaker and sound:** pick a speaker, then what it plays, like a radio station or a song. It stops when you snooze or turn the alarm off. Want your own MP3? Upload it under **Media** in Home Assistant's sidebar first.
+- **Bedside lamp** is optional. More on it below.
+
 You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
 ### Extras
 
-**Play the alarm on a speaker and turn on a lamp from the clock.** Add the blueprint with this button, then click **Create automation** and pick from the lists:
-
-[![Add the blueprint to your Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Frkeys%2Fpi-and-dial%2Fblob%2Fmain%2Fhome-assistant%2Fnightstand_knob_blueprint.yaml)
-
-- **Alarm sound** plays on a speaker when the alarm goes off and stops when you snooze or turn it off. Choose the MP3 you put on the Pi and pick the speaker, or pick anything a speaker can play, like a radio station.
-- **Bedside lamp** turns on or off when you click the knob on the clock page, even with the screen dark. A script works too. Mine turns my bedside lamp on dim and red.
-
-You can skip any of them.
+**Turn on a lamp from the clock.** In the blueprint's automation, pick a light in **Bedside lamp**. Clicking the knob on the clock page turns it on or off, even with the screen dark. A script works too. Mine turns my bedside lamp on dim and red.
 
 **Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
 
@@ -141,7 +140,7 @@ On the knob: when there's new firmware, Home Assistant shows an update on the kn
 
 ## About security
 
-The pairing key means other devices on your Wi-Fi can't control the Pi, and someone can't record a message from the knob and send it again later. The connection itself isn't encrypted, though, so someone already on your Wi-Fi could see which meditation is playing. Album art and the alarm sound don't need the key, so a speaker in Home Assistant can play the sound. Please don't open port 8080 on your router.
+The pairing key means other devices on your Wi-Fi can't control the Pi, and someone can't record a message from the knob and send it again later. The connection itself isn't encrypted, though, so someone already on your Wi-Fi could see which meditation is playing. Album art doesn't need the key, so the knob can load it. Please don't open port 8080 on your router.
 
 ## License
 

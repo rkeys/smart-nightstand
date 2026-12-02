@@ -8,15 +8,6 @@
 key = "[YOUR PAIRING KEY]"
 port = 8080
 
-[alarm]
-# A speaker plugged into the Pi (headphone jack or USB). Leave empty if the
-# alarm plays on a speaker in Home Assistant instead. Find the name with:
-# pactl list short sinks
-speaker_sink = ""
-sound = "~/alarm.mp3"   # also what a Home Assistant speaker plays
-volume = 60             # percent, set each time the alarm rings on the Pi
-max_minutes = 10        # stop ringing after this long if nobody presses Stop
-
 [meditations]
 volume = 50             # headphone volume (%) when a meditation starts
 # music_dir = "~/Music"

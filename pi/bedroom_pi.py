@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-"""Bedroom Pi: the morning alarm and bedtime meditations.
+"""Bedroom Pi: bedtime meditations for the nightstand knob.
 
-The nightstand knob is the controller and screen; this script does the
-audio. The knob talks to it directly over the home network (HTTP on port
-8080). Home Assistant isn't involved, so the alarm and meditations keep
-working when Home Assistant is down.
+The nightstand knob is the controller and screen; this script plays the
+meditations. The knob talks to it directly over the home network (HTTP on
+port 8080). Home Assistant isn't involved, so meditations keep working when
+Home Assistant is down. (The alarm is the knob's: it plays on a speaker in
+Home Assistant.)
 
 Every request from the knob is signed with the pairing key that install.sh
 made (see "Requests" below). Requests without a valid signature are refused.
-Only album art and the alarm sound are served without one, so that a
-speaker in Home Assistant can play the sound.
-
-Alarm: the knob sends its alarm time and on/off state (POST /alarm) when
-they change and once a minute. The Pi saves them and, if a speaker is
-plugged into it, rings at that time from its own clock, so the alarm still
-goes off if Wi-Fi or the knob is down. The knob also sends /alarm/ring when
-its alarm goes off, as a backup; the Pi rings once either way. The speaker
-stays muted except while the alarm rings.
+Only album art is served without one.
 
 Meditations: the audio files in ~/Music are listed for the knob's meditation
 page (GET /meditations), with album art. POST /meditation connects the
@@ -34,13 +27,11 @@ signature hasn't been used before, so a captured request can't be sent
 again later. A wrong key gets 401; a stale or repeated request gets 403.
 """
 
-import datetime as dt
 import hashlib
 import hmac
 import http.server
 import io
 import json
-import math
 import random
 import re
 import signal
@@ -56,13 +47,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CONFIG_FILE = HERE / "config.toml"
-STATE_FILE = HERE / "state.json"
 ART_DIR = HERE / "art"
 
 AUDIO_TYPES = {".mp3", ".m4a", ".flac", ".ogg", ".opus", ".wav"}
-# Ring an alarm the Pi missed (for example it was restarting) only if it's
-# at most this late.
-LATE_WINDOW = dt.timedelta(minutes=30)
 # How far the knob's clock and the Pi's may differ for a signed request.
 MAX_CLOCK_DIFFERENCE = 120  # seconds
 MAX_BODY = 4096  # bytes
@@ -71,14 +58,9 @@ MAX_BODY = 4096  # bytes
 def load_config(path=CONFIG_FILE):
     config = tomllib.loads(path.read_text())
     api = config.setdefault("api", {})
-    alarm = config.setdefault("alarm", {})
     meditations = config.setdefault("meditations", {})
     bluetooth = config.setdefault("bluetooth", {})
     api.setdefault("port", 8080)
-    alarm.setdefault("speaker_sink", "")
-    alarm.setdefault("sound", "~/alarm.mp3")
-    alarm.setdefault("volume", 60)
-    alarm.setdefault("max_minutes", 10)
     meditations.setdefault("music_dir", "~/Music")
     meditations.setdefault("volume", 50)
     meditations.setdefault("art_size", 150)
@@ -182,148 +164,6 @@ class Signer:
             if sig in self.used:
                 return "repeat"
             self.used[sig] = now
-        return None
-
-
-class Alarm:
-    def __init__(self, config):
-        self.config = config["alarm"]
-        self.speaker = self.config["speaker_sink"]
-        self.sound = Path(self.config["sound"]).expanduser()
-        self.max_ring = dt.timedelta(minutes=self.config["max_minutes"])
-        self.lock = threading.Lock()
-        self.player = None
-        self.ring_started = None
-        saved = json.loads(STATE_FILE.read_text()) if STATE_FILE.exists() else {}
-        self.time = saved.get("time")  # "HH:MM:SS" from the knob
-        self.enabled = saved.get("enabled", False)
-        self.rang_for = saved.get("rang_for")  # ISO datetime of the last alarm rung
-        self.last_alarm = saved.get("last_alarm")  # ISO datetime it actually rang
-
-    def save(self):
-        STATE_FILE.write_text(json.dumps({
-            "time": self.time,
-            "enabled": self.enabled,
-            "rang_for": self.rang_for,
-            "last_alarm": self.last_alarm,
-        }))
-
-    def status(self):
-        return {
-            "time": self.time,
-            "enabled": self.enabled,
-            "ringing": self.player is not None,
-            "last": self.last_alarm,
-            "speaker": bool(self.speaker),
-        }
-
-    def speaker_mute(self, muted):
-        if self.speaker:
-            run("pactl", "set-sink-mute", self.speaker, "1" if muted else "0")
-
-    def latest_occurrence(self, now):
-        """The most recent alarm datetime at or before now, today or yesterday."""
-        if not self.time:
-            return None
-        t = dt.time.fromisoformat(self.time)
-        today = dt.datetime.combine(now.date(), t)
-        return today if today <= now else today - dt.timedelta(days=1)
-
-    def set_config(self, data):
-        dt.time.fromisoformat(data["time"])  # reject anything that isn't a time
-        with self.lock:
-            changed = (data["time"], bool(data["enabled"])) != (self.time, self.enabled)
-            if not changed:
-                return  # the knob re-sends every minute
-            self.time = data["time"]
-            self.enabled = bool(data["enabled"])
-            # Only ring for future alarms: setting the alarm to 6:50 at 7:00
-            # shouldn't ring right away.
-            self.rang_for = self.latest_occurrence(dt.datetime.now()).isoformat()
-            self.save()
-
-    def scheduled(self):
-        """The knob's alarm went off. Ring unless the Pi's own timer already did."""
-        # A few seconds of slack in case the Pi's clock is slightly behind.
-        self.ring(self.latest_occurrence(dt.datetime.now() + dt.timedelta(seconds=30)))
-
-    def check_timer(self):
-        now = dt.datetime.now()
-        occurrence = self.latest_occurrence(now)
-        if self.enabled and occurrence and now <= occurrence + LATE_WINDOW:
-            self.ring(occurrence)
-
-    def ring(self, occurrence=None):
-        """Ring now. With an occurrence, ring only once for that alarm."""
-        with self.lock:
-            if self.player or (occurrence and occurrence.isoformat() == self.rang_for):
-                return
-            if occurrence:
-                self.rang_for = occurrence.isoformat()
-            self.last_alarm = dt.datetime.now().astimezone().isoformat()
-            self.save()
-            # Stop a meditation so it isn't still playing in the headphones.
-            run("mpc", "stop")
-            if not self.speaker:
-                return  # the alarm plays on a speaker in Home Assistant instead
-            self.speaker_mute(False)
-            run("pactl", "set-sink-volume", self.speaker, f"{self.config['volume']}%")
-            try:
-                self.player = subprocess.Popen([
-                    "mpv", "--no-video", "--really-quiet", "--loop-file=inf",
-                    f"--audio-device=pulse/{self.speaker}", str(self.sound),
-                ])
-                self.ring_started = time.monotonic()
-            except OSError as e:
-                print(f"Couldn't play the alarm: {e}", file=sys.stderr)
-
-    def stop(self):
-        with self.lock:
-            if not self.player:
-                return
-            self.player.terminate()
-            self.player.wait()
-            self.player = None
-            self.speaker_mute(True)
-
-    def tick(self):
-        if self.player and (
-            self.player.poll() is not None
-            or time.monotonic() - self.ring_started > self.max_ring.total_seconds()
-        ):
-            self.stop()
-        self.check_timer()
-
-    def looped_sound(self):
-        """The alarm MP3 repeated to last max_minutes, for a speaker in HA.
-
-        Speakers play a URL once, so the file itself is made long enough.
-        MP3 files can be joined end to end once their tags are removed.
-        """
-        data = strip_mp3_tags(self.sound.read_bytes())
-        seconds = mp3_seconds(self.sound) or 10
-        repeats = max(1, min(600, math.ceil(self.max_ring.total_seconds() / seconds)))
-        return data, repeats
-
-
-def strip_mp3_tags(data):
-    """MP3 audio without its ID3 tags, so copies can be joined."""
-    if data[:3] == b"ID3" and len(data) > 10:
-        size = 0
-        for b in data[6:10]:
-            size = (size << 7) | (b & 0x7F)
-        footer = 10 if data[5] & 0x10 else 0
-        data = data[10 + size + footer:]
-    if len(data) >= 128 and data[-128:-125] == b"TAG":
-        data = data[:-128]
-    return data
-
-
-def mp3_seconds(path):
-    try:
-        import mutagen
-        return mutagen.File(path).info.length
-    except Exception:
         return None
 
 
@@ -598,13 +438,12 @@ def save_art(data, path, size):
 
 
 class App:
-    """Ties the alarm, meditations and the knob's requests together."""
+    """Ties the meditations and the knob's requests together."""
 
     def __init__(self, config):
         self.config = config
         self.port = config["api"]["port"]
         self.signer = Signer(config["api"]["key"])
-        self.alarm = Alarm(config)
         self.meditations = Meditations(config)
 
     def base_url(self):
@@ -612,10 +451,8 @@ class App:
 
     def status(self):
         return {
-            "alarm": self.alarm.status(),
             "meditation": self.meditations.current,
             "list": self.meditations.version,
-            "sound_url": f"{self.base_url()}/alarm-sound.mp3",
         }
 
     def handle(self, method, path, body):
@@ -627,20 +464,6 @@ class App:
         data = json.loads(body) if body else {}
         if not isinstance(data, dict):
             return 400, {"error": "expected a JSON object"}
-        if method == "POST" and path == "/alarm":
-            self.alarm.set_config(data)
-            return 200, self.alarm.status()
-        if method == "POST" and path == "/alarm/ring":
-            # "scheduled": the knob's alarm went off (ring once per alarm).
-            # Otherwise ring now, for example when a snooze ends.
-            if data.get("scheduled"):
-                self.alarm.scheduled()
-            else:
-                self.alarm.ring()
-            return 200, self.alarm.status()
-        if method == "POST" and path == "/alarm/stop":
-            self.alarm.stop()
-            return 200, self.alarm.status()
         if method == "POST" and path == "/meditation":
             if data.get("action") == "volume":
                 # Quick, and handled in order: turning the dial sends a stream
@@ -688,15 +511,13 @@ def make_handler(app):
 
         def do_GET(self):
             url = urllib.parse.urlsplit(self.path)
-            # Album art and the alarm sound don't need a signature.
+            # Album art doesn't need a signature.
             match = re.fullmatch(r"/art/([0-9a-f]{8})\.jpg", url.path)
             if match:
                 art = ART_DIR / f"{match.group(1)}.jpg"
                 if art.exists():
                     return self.reply(200, art.read_bytes(), "image/jpeg")
                 return self.reply(404, {"error": "not found"})
-            if url.path == "/alarm-sound.mp3":
-                return self.send_sound()
             self.signed(url, "")
 
         def do_POST(self):
@@ -725,23 +546,6 @@ def make_handler(app):
                 status, reply = 400, {"error": str(e)}
             self.reply(status, reply)
 
-        def send_sound(self):
-            try:
-                data, repeats = app.alarm.looped_sound()
-            except OSError:
-                return self.reply(404, {"error": "no alarm sound"})
-            self.send_response(200)
-            self.send_header("Content-Type", "audio/mpeg")
-            self.send_header("Content-Length", str(len(data) * repeats))
-            self.end_headers()
-            if self.command == "HEAD":
-                return
-            try:
-                for _ in range(repeats):
-                    self.wfile.write(data)
-            except (BrokenPipeError, ConnectionResetError):
-                pass  # the speaker stopped playing
-
     return Handler
 
 
@@ -753,7 +557,6 @@ def main():
     if not config["api"].get("key"):
         sys.exit("No pairing key in config.toml. Run: bash install.sh")
     app = App(config)
-    app.alarm.speaker_mute(True)
 
     server = Server(("", app.port), make_handler(app))
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -769,14 +572,12 @@ def main():
     while not stopping.wait(5):
         ticks += 1
         try:
-            app.alarm.tick()
             app.meditations.guard()
             if ticks % 12 == 0:  # every minute
                 app.meditations.scan()
         except Exception as e:
             print(f"Error: {e}", file=sys.stderr)
 
-    app.alarm.stop()
     server.shutdown()
 
 
