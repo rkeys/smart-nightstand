@@ -97,8 +97,7 @@ You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
 [![Add the blueprint to your Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Frkeys%2Fpi-and-dial%2Fblob%2Fmain%2Fhome-assistant%2Fnightstand_knob_blueprint.yaml)
 
-- **Alarm speaker** plays the alarm when it goes off and stops when you snooze or turn it off.
-- **Alarm sound** is what it plays. Leave it empty for the MP3 you put on the Pi, or pick anything your speaker can play, like a radio station.
+- **Alarm sound** plays on a speaker when the alarm goes off and stops when you snooze or turn it off. Choose the MP3 you put on the Pi and pick the speaker, or pick anything a speaker can play, like a radio station.
 - **Bedside lamp** turns on or off when you click the knob on the clock page, even with the screen dark. A script works too. Mine turns my bedside lamp on dim and red.
 
 You can skip any of them.

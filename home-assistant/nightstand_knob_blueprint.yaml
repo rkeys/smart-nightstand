@@ -14,20 +14,38 @@ blueprint:
         device:
           filter:
             - integration: esphome
+    sound_source:
+      name: Alarm sound
+      description: What plays on a speaker when the alarm goes off. It stops when you snooze or turn the alarm off.
+      default: none
+      selector:
+        select:
+          mode: list
+          options:
+            - label: Nothing (no speaker)
+              value: none
+            - label: The MP3 on your Pi (~/alarm.mp3)
+              value: pi
+            - label: Pick something to play, like a radio station
+              value: pick
     speaker:
       name: Alarm speaker
-      description: Plays the alarm when it goes off, and stops when you snooze or turn it off.
+      description: The speaker that plays the MP3 on your Pi.
       default: ""
+      visible:
+        field: sound_source
+        value: pi
       selector:
         entity:
           filter:
             - domain: media_player
     sound:
-      name: Alarm sound
-      description: >
-        What the speaker plays. Leave it empty to play the alarm sound on
-        your Pi (~/alarm.mp3).
+      name: Speaker and sound
+      description: Pick the speaker, then what it plays.
       default: {}
+      visible:
+        field: sound_source
+        value: pick
       selector:
         media: {}
     lamp:
@@ -68,15 +86,23 @@ triggers:
       device_id: !input knob
 
 variables:
-  speaker: !input speaker
-  sound: !input sound
+  source: !input sound_source
+  pi_speaker: !input speaker
+  picked: !input sound
   lamp: !input lamp
-  # The chosen sound, or else the Pi's alarm sound the knob sent
+  # The speaker and what it plays: the Pi's alarm sound (its address comes
+  # with the knob's event), or what was picked in the media browser
+  speaker: >-
+    {% if source == 'pi' %}{{ pi_speaker }}
+    {% elif source == 'pick' and picked is mapping %}{{ picked.get('entity_id', '') }}
+    {% endif %}
   sound_id: >-
-    {{ (sound.media_content_id if sound is mapping else '')
-       or trigger.event.data.get('sound_url', '') }}
+    {% if source == 'pi' %}{{ trigger.event.data.get('sound_url', '') }}
+    {% elif source == 'pick' and picked is mapping %}{{ picked.get('media_content_id', '') }}
+    {% endif %}
   sound_type: >-
-    {{ (sound.media_content_type if sound is mapping else '') or 'music' }}
+    {{ (picked.get('media_content_type', '') if source == 'pick' and picked is mapping else '')
+       or 'music' }}
 
 actions:
   - choose:
