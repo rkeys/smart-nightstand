@@ -46,7 +46,11 @@ jobs:
           mkdir -p site/firmware
           cp -r static/. site/
           cp "$BUILD_DIR"/*.bin site/firmware/
-          cp "$BUILD_DIR"/manifest.json site/firmware/nightstand-knob.manifest.json
+          # Without home_assistant_domain, the install page doesn't offer
+          # "Add to Home Assistant", which opens HA's manual add form. Home
+          # Assistant finds the knob by itself (README step 3).
+          jq 'del(.home_assistant_domain)' "$BUILD_DIR"/manifest.json \
+            > site/firmware/nightstand-knob.manifest.json
 
       - uses: actions/upload-pages-artifact@v5.0.0
         with:
