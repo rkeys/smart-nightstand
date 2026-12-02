@@ -58,7 +58,7 @@ git clone https://github.com/rkeys/pi-and-dial.git
 bash pi-and-dial/pi/install.sh
 ```
 
-The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you a **pairing key**. Hang on to it for step 3.
+The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you a **pairing key**. Save it somewhere safe, like your password manager. You'll need it in step 3, and anyone on your Wi-Fi who has it can control the Pi.
 
 Last thing on the Pi: copy over an MP3 for your alarm sound, plus your meditations. From a Mac, for example:
 
@@ -83,9 +83,11 @@ Want more detail, or need to pair headphones by hand? It's all in [pi/README.md]
 
 Within 15 minutes of the knob turning on, Home Assistant will find it. Go to **Settings > Devices & services**, and click **Add** on the knob. If you miss the window, unplug the knob and plug it back in.
 
-Open the knob's device page and paste your pairing key into **Pi pairing key**. Your meditations show up on the knob a few seconds later.
+Then open the knob's device page (**Settings > Devices & services > ESPHome**, then click the knob). Under **Configuration**, paste the pairing key from the Pi setup in step 1 into **Pi pairing key**. Your meditations show up on the knob a few seconds later.
 
-If the knob says "Pi not connected", put the Pi's IP address in **Pi address** instead. You can find it by running `hostname -I` on the Pi. Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
+If the knob says "Pi not connected", it can't find the Pi by its name, `bedroom-pi.local`. Some Wi-Fi routers don't support names like that. In the same **Configuration** section, replace what's in **Pi address** with the Pi's IP address. To find it, run `hostname -I` on the Pi and use the first number, something like `192.168.1.23`.
+
+Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
 
 You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
@@ -130,7 +132,7 @@ On the knob: when there's new firmware, Home Assistant shows an update on the kn
 | The knob says | Try this |
 | --- | --- |
 | "Add the pairing key" | The key in **Pi pairing key** doesn't match the Pi's. Copy it again with `install.sh --show-key`. |
-| "Pi not connected" | Check the Pi is running (`systemctl --user status bedroom-pi` on the Pi), then try its IP address in **Pi address**. |
+| "Pi not connected" | Check the Pi is running (`systemctl --user status bedroom-pi` on the Pi), then put its IP address in the knob's **Pi address** setting. |
 | `--:--` instead of the time | The knob gets the time from Home Assistant, so make sure it's connected there. |
 | Nothing plays | The Pi won't play unless your headphones connect. Take them out of the case and try again. |
 

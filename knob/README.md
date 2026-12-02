@@ -14,7 +14,7 @@ On the knob's device page in Home Assistant, under **Configuration**. They're sa
 | Setting | What it does |
 | --- | --- |
 | Pi address | Where the Pi is. Defaults to `bedroom-pi.local`; use the Pi's IP address if the knob can't find it by name. |
-| Pi pairing key | From the Pi: `bash install.sh --show-key`. |
+| Pi pairing key | The key the Pi's installer showed at the end. To see it again, run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi. |
 | Alarm speaker | Optional. A `media_player` entity to play the alarm on. |
 | Alarm sound | Optional. What the alarm speaker plays: a URL or a media ID. Empty plays the Pi's `~/alarm.mp3`. |
 | Clock press | Optional. A light or script that a click on the clock page toggles. |
