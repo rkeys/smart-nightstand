@@ -91,27 +91,47 @@
         }
       }
 
-      // When the knob disconnects (or another error shows), the installer's
-      // dialog only offers Close. Add a Reconnect button next to it that
-      // closes the dialog and starts Connect again.
+      // The installer's dialog has no way out while it's connecting, and only
+      // Close when the knob disconnects or another error shows. Add Cancel
+      // to the first and Reconnect (close, then Connect again) to the second.
       customElements.whenDefined("ewt-install-dialog").then(() => {
         const Dialog = customElements.get("ewt-install-dialog");
         const updated = Dialog.prototype.updated;
+        const textButton = (label, onClick) => {
+          const button = document.createElement("ew-text-button");
+          button.textContent = label;
+          button.addEventListener("click", onClick);
+          return button;
+        };
         Dialog.prototype.updated = function (changed) {
           if (updated) updated.call(this, changed);
+          const dialog = this.shadowRoot.querySelector("ew-dialog");
+          if (!dialog) return;
+
+          const connecting = this._client === undefined && !this._error &&
+            this._state !== "INSTALL" && this._state !== "LOGS";
+          let cancel = dialog.querySelector(":scope > .cancel-connect");
+          if (connecting && !cancel) {
+            cancel = document.createElement("div");
+            cancel.slot = "actions";
+            cancel.className = "cancel-connect";
+            cancel.append(textButton("Cancel", () => this._closeDialog()));
+            dialog.append(cancel);
+          } else if (!connecting && cancel) {
+            cancel.remove();
+          }
+
           if (this._state !== "ERROR") return;
-          const actions = this.shadowRoot.querySelector('[slot="actions"]');
+          const actions = dialog.querySelector('[slot="actions"]:not(.cancel-connect)');
           if (!actions || actions.querySelector(".reconnect")) return;
-          const button = document.createElement("ew-text-button");
-          button.className = "reconnect";
-          button.textContent = "Reconnect";
-          button.addEventListener("click", () => {
+          const reconnect = textButton("Reconnect", () => {
             this.addEventListener("closed", () => {
               document.querySelector("#installer .go").click();
             }, { once: true });
             this._closeDialog();
           });
-          actions.append(button);
+          reconnect.className = "reconnect";
+          actions.append(reconnect);
         };
       });
     </script>
