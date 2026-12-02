@@ -10,7 +10,7 @@ Turn the knob to set your alarm, click to turn it on or off. When it goes off in
 
 At night, turn to pick a meditation and click to play. It only ever plays in your headphones, never out loud, and it stops when the meditation ends instead of rolling into the next one. Swipe over to the volume page and turn the knob to make it quieter.
 
-If you want them, you can also add a calendar page and have a click on the clock turn on a lamp. I use mine as a dim red nightlight for jotting things down at night.
+If you want them, you can also add a calendar page and have a click on the clock turn on your bedside lights. I use mine as a dim red nightlight for jotting things down at night.
 
 ## What you need
 
@@ -21,7 +21,7 @@ If you want them, you can also add a calendar page and have a click on the clock
 | [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is the knob. It's an ESP32-S3 with a round touchscreen and a dial. Other ESP32 boards might work if you rewrite the screen and dial settings, but I haven't tried. |
 | Bluetooth headphones | I use AirPods. |
 | A speaker for the alarm | Any speaker Home Assistant can play to, like a Sonos, a Google Nest or a smart display. |
-| Home Assistant | The knob gets the time from it, and it plays the alarm on your speaker. It also runs the optional lamp and calendar. |
+| Home Assistant | The knob gets the time from it, and it plays the alarm on your speaker. It also runs the optional lights and calendar. |
 
 \* That's an affiliate link, so I earn a small commission if you buy through it, at no extra cost to you. Thank you for supporting my work!
 
@@ -29,7 +29,7 @@ If you want them, you can also add a calendar page and have a click on the clock
 
 ```
  knob ──── your Wi-Fi ────> Pi ── Bluetooth ──> headphones
-   └──> Home Assistant: time, the alarm speaker, and the optional lamp and calendar
+   └──> Home Assistant: time, the alarm speaker, and the optional lights and calendar
 ```
 
 For meditations, the knob talks to the Pi directly. Home Assistant isn't in the middle, so they keep working if it goes down. The alarm is different: the knob keeps the time and goes off on its own, but the sound plays through Home Assistant. **If your Wi-Fi or Home Assistant is down in the morning, the alarm won't make a sound.** The knob has no speaker of its own.
@@ -95,13 +95,13 @@ Last, pick the speaker for your alarm. Add the blueprint with this button, then 
 
 - **Knob:** your nightstand knob.
 - **Alarm speaker and sound:** pick a speaker, then what it plays, like a radio station or a song. It stops when you snooze or turn the alarm off. Want your own MP3? Upload it under **Media** in Home Assistant's sidebar first.
-- **Bedside lamp** is optional. More on it below.
+- **Bedside lights**, **Brightness** and **Color** are optional. More on them below.
 
 You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
 ### Extras
 
-**Turn on a lamp from the clock.** In the blueprint's automation, pick a light in **Bedside lamp**. Clicking the knob on the clock page turns it on or off, even with the screen dark. A script works too. Mine turns my bedside lamp on dim and red.
+**Turn on your lights from the clock.** In the blueprint's automation, pick one or more lights in **Bedside lights**, and set how bright and what color they come on. Clicking the knob on the clock page turns them on or off, even with the screen dark. Mine come on dim and red.
 
 **Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
 
@@ -117,7 +117,7 @@ Swipe left and right to move between pages. The screen goes dark a few seconds a
 
 | Page | Turn | Click |
 | --- | --- | --- |
-| Clock | Wakes the screen | Toggles your lamp, if you set one |
+| Clock | Wakes the screen | Turns your lights on or off, if you set them |
 | Alarm | Moves the time by 5 minutes | Turns the alarm on or off |
 | Meditation | Picks a meditation | Plays, pauses, or switches |
 | Volume (while one's playing) | Changes the headphone volume | |

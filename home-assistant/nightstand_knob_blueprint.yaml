@@ -1,8 +1,8 @@
 blueprint:
   name: Nightstand knob
   description: >
-    Plays the knob's alarm on a speaker, and turns your bedside lamp on or off
-    when you click the knob on its clock page. The lamp is optional.
+    Plays the knob's alarm on a speaker, and turns your bedside lights on or
+    off when you click the knob on its clock page. The lights are optional.
     From https://github.com/rkeys/pi-and-dial
   domain: automation
   source_url: https://github.com/rkeys/pi-and-dial/blob/main/home-assistant/nightstand_knob_blueprint.yaml
@@ -23,18 +23,35 @@ blueprint:
         first (Media in the sidebar).
       selector:
         media: {}
-    lamp:
-      name: Bedside lamp
+    lamps:
+      name: Bedside lights
       description: >
-        Clicking the knob on its clock page turns this on or off, even with
-        the screen dark. A script works too, like a dim red nightlight.
-      default: ""
+        Clicking the knob on its clock page turns these on or off, even with
+        the screen dark. Leave it empty if you don't want this.
+      default: []
       selector:
         entity:
+          multiple: true
           filter:
-            - domain:
-                - light
-                - script
+            - domain: light
+    brightness:
+      name: Brightness
+      description: How bright the lights turn on.
+      default: 100
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+    color:
+      name: Color
+      description: >
+        Optional. Leave it empty to keep each light's last color. Lights that
+        can't change color just use the brightness.
+      default: []
+      selector:
+        color_rgb: {}
 
 mode: queued
 max_exceeded: silent
@@ -62,7 +79,10 @@ triggers:
 
 variables:
   picked: !input sound
-  lamp: !input lamp
+  picked_lamps: !input lamps
+  lamps: "{{ [picked_lamps] if picked_lamps is string and picked_lamps else (picked_lamps if picked_lamps is not string else []) }}"
+  brightness: !input brightness
+  color: !input color
   speaker: "{{ picked.get('entity_id', '') if picked is mapping else '' }}"
   sound_id: "{{ picked.get('media_content_id', '') if picked is mapping else '' }}"
   sound_type: "{{ (picked.get('media_content_type', '') if picked is mapping else '') or 'music' }}"
@@ -94,8 +114,29 @@ actions:
           - condition: trigger
             id: clock
           - condition: template
-            value_template: "{{ lamp != '' }}"
+            value_template: "{{ lamps | count > 0 }}"
         sequence:
-          - action: homeassistant.toggle
-            target:
-              entity_id: "{{ lamp }}"
+          - if:
+              - condition: template
+                value_template: "{{ lamps | select('is_state', 'on') | list | count > 0 }}"
+            then:
+              - action: light.turn_off
+                target:
+                  entity_id: "{{ lamps }}"
+            else:
+              - if:
+                  - condition: template
+                    value_template: "{{ color is sequence and color is not string and color | count == 3 }}"
+                then:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lamps }}"
+                    data:
+                      brightness_pct: "{{ brightness }}"
+                      rgb_color: "{{ color }}"
+                else:
+                  - action: light.turn_on
+                    target:
+                      entity_id: "{{ lamps }}"
+                    data:
+                      brightness_pct: "{{ brightness }}"
