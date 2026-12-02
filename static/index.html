@@ -238,17 +238,18 @@
             }
           }
 
-          // After "Erase User Data", installing is two steps: erasing, then
-          // writing. Number them, so "Installation complete" doesn't look like
-          // it came right after erasing.
+          // Say what's happening while it writes (the installer drops its
+          // "Installing" text once the percentage shows). After "Erase User
+          // Data" it's two steps, erasing then writing, so number them too.
           const progress = dialog.querySelector(":scope > ewt-page-progress");
           const flash = this._installState?.state;
-          if (progress && this._state === "INSTALL" && this._installErase) {
+          if (progress && this._state === "INSTALL") {
+            const step = this._installErase ? "Step 2 of 2: " : "";
             let lines = null;
             if (flash === "erasing") {
               lines = ["Step 1 of 2: Erasing the old firmware"];
             } else if (flash === "writing" || (flash === "finished" && !this._client)) {
-              lines = [flash === "writing" ? "Step 2 of 2: Installing" : "Step 2 of 2: Wrapping up",
+              lines = [step + (flash === "writing" ? "Installing" : "Wrapping up"),
                 "This takes about 2 minutes. Keep this page in front so it doesn't slow down."];
             }
             if (lines) {
