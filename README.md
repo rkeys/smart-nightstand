@@ -95,6 +95,7 @@ Last, pick the speaker for your alarm. Add the blueprint with this button, then 
 
 - **Knob:** your nightstand knob.
 - **Alarm speaker and sound:** pick a speaker, then what it plays, like a radio station or a song. It stops when you snooze or turn the alarm off. Want your own MP3? Upload it under **Media** in Home Assistant's sidebar first.
+- **Alarm volume:** how loud the speaker plays the alarm. The speaker stays at this volume afterwards.
 - **Bedside lights**, **Brightness** and **Color** are optional. More on them below.
 
 You're set. Turn to the alarm page, pick a time, and click to turn it on.

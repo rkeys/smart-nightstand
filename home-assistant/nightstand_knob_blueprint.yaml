@@ -23,6 +23,18 @@ blueprint:
         first (Media in the sidebar).
       selector:
         media: {}
+    volume:
+      name: Alarm volume
+      description: >
+        The speaker is set to this volume just before the alarm plays, and
+        stays there afterwards.
+      default: 40
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
     lamps:
       name: Bedside lights
       description: >
@@ -85,6 +97,7 @@ variables:
   color: !input color
   speaker: "{{ picked.get('entity_id', '') if picked is mapping else '' }}"
   sound_id: "{{ picked.get('media_content_id', '') if picked is mapping else '' }}"
+  volume: !input volume
   sound_type: "{{ (picked.get('media_content_type', '') if picked is mapping else '') or 'music' }}"
 
 actions:
@@ -95,6 +108,17 @@ actions:
           - condition: template
             value_template: "{{ speaker != '' and sound_id != '' }}"
         sequence:
+          # Skipped on speakers that can't set their volume (feature 4).
+          - if:
+              - condition: template
+                value_template: "{{ (state_attr(speaker, 'supported_features') | int(0)) | bitwise_and(4) > 0 }}"
+            then:
+              - action: media_player.volume_set
+                continue_on_error: true
+                target:
+                  entity_id: "{{ speaker }}"
+                data:
+                  volume_level: "{{ (volume | float(40)) / 100 }}"
           - action: media_player.play_media
             target:
               entity_id: "{{ speaker }}"
