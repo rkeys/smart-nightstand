@@ -134,7 +134,8 @@
       };
 
       // "No port selected" lists drivers for USB chips this board doesn't
-      // have. Its ESP32-S3 has USB built in and needs no driver, so say that.
+      // have. Its ESP32-S3 has USB built in and needs no driver, so leave
+      // that tip out.
       customElements.whenDefined("ewt-no-port-picked-dialog").then(() => {
         const NoPort = customElements.get("ewt-no-port-picked-dialog");
         const updated = NoPort.prototype.updated;
@@ -143,10 +144,7 @@
           const dialog = this.shadowRoot.querySelector("ew-dialog");
           if (dialog) setMinSize(dialog);
           for (const item of this.shadowRoot.querySelectorAll("ol > li")) {
-            if (!item.textContent.includes("right drivers")) continue;
-            item.innerHTML = "This knob doesn't need a driver. It uses the ESP32-S3's " +
-              "built-in USB, which shows up as <strong>USB JTAG/serial debug unit</strong> " +
-              "on Mac, Windows 10 or later, and Linux.";
+            if (item.textContent.includes("right drivers")) item.style.display = "none";
           }
         };
       });
