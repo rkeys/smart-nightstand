@@ -27,7 +27,7 @@ show_key() {
   echo "Pi address:  ${BOLD}$(hostname).local${OFF}  (IP address: ${BOLD}${ip}${OFF})"
   echo "Pairing key: ${BOLD}${ACCENT}${key}${OFF}"
   echo
-  echo "You'll use both in step 3 of the README, so save them somewhere safe,"
+  echo "You'll use both in part 3 of the README, so save them somewhere safe,"
   echo "like your password manager. Anyone on your Wi-Fi who has the key can"
   echo "control the Pi. To see them again: bash ~/pi-and-dial/pi/install.sh --show-key"
 }

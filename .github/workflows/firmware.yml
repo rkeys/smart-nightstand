@@ -48,7 +48,7 @@ jobs:
           cp "$BUILD_DIR"/*.bin site/firmware/
           # Without home_assistant_domain, the install page doesn't offer
           # "Add to Home Assistant", which opens HA's manual add form. Home
-          # Assistant finds the knob by itself (README step 3).
+          # Assistant finds the knob by itself (README part 3).
           jq 'del(.home_assistant_domain) | .name = "Nightstand knob"' "$BUILD_DIR"/manifest.json \
             > site/firmware/nightstand-knob.manifest.json
 

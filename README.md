@@ -34,67 +34,75 @@ For meditations, the knob talks to the Pi directly. Home Assistant isn't in the 
 
 ## Setup
 
-There are three parts: the Pi, the knob, and Home Assistant.
+There are three parts: the Pi, the knob, and Home Assistant. Do them in this order.
 
 ### 1. The Pi
 
-Flash **Raspberry Pi OS Lite** with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (64-bit, or 32-bit on older Pis). In the Imager's settings, set:
+1. Flash **Raspberry Pi OS Lite** onto the microSD card with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (64-bit, or 32-bit on older Pis). In the Imager's settings, set:
+   - the hostname to `bedroom-pi`
+   - your Wi-Fi and Wireless LAN country
+   - your time zone (match Home Assistant's)
+   - SSH turned on, so you can log in from your computer
+2. Put the card in the Pi and plug it in. Give it a couple of minutes to start up.
+3. If you're using AirPods, pick a pair that isn't on your Apple ID, and forget them on your iPhone. Otherwise your iPhone and Mac will keep stealing them back.
+4. On your computer, open **Terminal** (Mac) or **PowerShell** (Windows) and log in to the Pi:
 
-- the hostname to `bedroom-pi`
-- your Wi-Fi and Wireless LAN country
-- your time zone (match Home Assistant's)
-- SSH turned on, so you can log in from your computer
+   ```sh
+   ssh <your user>@bedroom-pi.local
+   ```
 
-After flashing the OS, log in (`ssh <your user>@bedroom-pi.local`) and run:
+5. Run these on the Pi:
 
-```sh
-sudo apt install -y git
-git clone https://github.com/rkeys/pi-and-dial.git
-bash pi-and-dial/pi/install.sh
-```
+   ```sh
+   sudo apt install -y git
+   git clone https://github.com/rkeys/pi-and-dial.git
+   bash pi-and-dial/pi/install.sh
+   ```
 
-The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you the Pi's **address** and a **pairing key**. Save both somewhere safe, like your password manager.You'll need them in step 3, and anyone on your Wi-Fi who has the key can control the Pi.
+6. Answer the installer's questions. Have your headphones ready, because it'll ask you to put them in pairing mode.
+7. At the end, the installer shows the Pi's **address** and a **pairing key**. Save both somewhere safe, like your password manager. You'll need them in part 3, and anyone on your Wi-Fi who has the key can control the Pi.
+8. Copy your meditations to the Pi. Open a new Terminal or PowerShell window on your computer (not logged in to the Pi) and run the one for your computer. These assume your meditations are in a folder called `Meditations` in your home folder, so change that if yours are somewhere else.
 
-Last thing on the Pi: copy over your meditations. From a Mac, for example:
+   Mac:
 
-```sh
-rsync -av ~/Meditations/ <your user>@bedroom-pi.local:Music/
-```
+   ```sh
+   rsync -av ~/Meditations/ <your user>@bedroom-pi.local:Music/
+   ```
 
-Titles and album art come from the files themselves. If you're adding a lot, give the first scan a few minutes.
+   Windows:
 
-If you're using AirPods, pick a pair that isn't on your Apple ID (forget them on your iPhone first). Otherwise your iPhone and Mac will keep stealing them back.
+   ```powershell
+   scp -r $HOME\Meditations <your user>@bedroom-pi.local:Music/
+   ```
+
+   Titles and album art come from the files themselves. If you're adding a lot, give the first scan a few minutes.
 
 Want more detail, or need to pair headphones by hand? It's all in [pi/README.md](pi/README.md).
 
 ### 2. The knob
 
 1. Open **https://rkeys.github.io/pi-and-dial/** in Chrome, Edge or Firefox on your computer (not Safari).
-2. Plug in the knob with a USB-C cable that carries data (some only charge), click **Connect**, pick **USB JTAG/serial debug unit**, then click **Install**.
-3. Type in your Wi-Fi name and password when it asks.
-
-If you printed the [mount](https://go.rebeccakeys.com/go/dial-mount), put the knob in it now.
+2. Plug in the knob with a USB-C cable that carries data (some only charge).
+3. Click **Connect**, pick **USB JTAG/serial debug unit**, then click **Install**.
+4. Type in your Wi-Fi name and password when it asks.
+5. If you printed the [mount](https://go.rebeccakeys.com/go/dial-mount), put the knob in it.
 
 ### 3. Home Assistant
 
-Within 15 minutes of the knob turning on, Home Assistant will find it. Go to **Settings > Devices & services**, and click **Add** on the knob. If you miss the window, unplug the knob and plug it back in.
+1. Within 15 minutes of the knob turning on, Home Assistant finds it. Go to **Settings > Devices & services** and click **Add** on the knob. If you miss the window, unplug the knob and plug it back in.
+2. Open the knob's device page: **Settings > Devices & services > ESPHome**, then click the knob.
+3. Under **Configuration**, paste the pairing key from part 1 into **Pi pairing key**. Your meditations show up on the knob a few seconds later. (Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.)
+4. If the knob says "Pi not connected", it can't find the Pi by its name, `bedroom-pi.local`. Some Wi-Fi routers don't support names like that. In the same **Configuration** section, replace what's in **Pi address** with the Pi's IP address. To find it, run `hostname -I` on the Pi and use the first number, something like `192.168.1.23`.
+5. Add the blueprint with this button, then click **Create automation**:
 
-Then open the knob's device page (**Settings > Devices & services > ESPHome**, then click the knob). Under **Configuration**, paste the pairing key from the Pi setup in step 1 into **Pi pairing key**. Your meditations show up on the knob a few seconds later.
+   [![Add the blueprint to your Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Frkeys%2Fpi-and-dial%2Fblob%2Fmain%2Fhome-assistant%2Fnightstand_knob_blueprint.yaml)
 
-If the knob says "Pi not connected", it can't find the Pi by its name, `bedroom-pi.local`. Some Wi-Fi routers don't support names like that. In the same **Configuration** section, replace what's in **Pi address** with the Pi's IP address. To find it, run `hostname -I` on the Pi and use the first number, something like `192.168.1.23`.
-
-Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.
-
-Last, pick the speaker for your alarm. Add the blueprint with this button, then click **Create automation**:
-
-[![Add the blueprint to your Home Assistant](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Frkeys%2Fpi-and-dial%2Fblob%2Fmain%2Fhome-assistant%2Fnightstand_knob_blueprint.yaml)
-
-- **Knob:** your nightstand knob.
-- **Alarm speaker and sound:** pick a speaker, then what it plays, like a radio station or a song. It stops when you snooze or turn the alarm off. Want your own MP3? Upload it under **Media** in Home Assistant's sidebar first.
-- **Alarm volume:** how loud the speaker plays the alarm. The speaker stays at this volume afterwards.
-- **Wake-up script**, **Bedside lights**, **Brightness** and **Color** are optional. More on them below.
-
-You're set. Turn to the alarm page, pick a time, and click to turn it on.
+6. Fill in the automation, then click **Save**:
+   - **Knob:** your nightstand knob.
+   - **Alarm speaker and sound:** pick a speaker, then what it plays, like a radio station or a song. It stops when you snooze or turn the alarm off. Want your own MP3? Upload it under **Media** in Home Assistant's sidebar first.
+   - **Alarm volume:** how loud the speaker plays the alarm. The speaker stays at this volume afterwards.
+   - **Wake-up script**, **Bedside lights**, **Brightness** and **Color** are optional. More on them below.
+7. Turn the knob to the alarm page, pick a time, and click to turn it on. You're set.
 
 ### Extras
 
