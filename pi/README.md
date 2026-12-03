@@ -1,4 +1,4 @@
-# Bedroom Pi
+# The Pi
 
 The Pi side of the nightstand dial: it plays meditations to Bluetooth headphones. (The alarm is the dial's, and it plays on a speaker through Home Assistant.) Setup is in the [main README](../README.md); this page has the details.
 

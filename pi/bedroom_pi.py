@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bedroom Pi: bedtime meditations for the nightstand dial.
+"""Smart Nightstand Pi: bedtime meditations for the nightstand dial.
 
 The nightstand dial is the controller and screen; this script plays the
 meditations. The dial talks to it directly over the home network (HTTP on

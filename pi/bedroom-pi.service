@@ -1,5 +1,5 @@
 [Unit]
-Description=Bedroom Pi (alarm and meditations)
+Description=Smart Nightstand Pi (meditations for the dial)
 After=network-online.target pipewire-pulse.service
 Wants=network-online.target
 

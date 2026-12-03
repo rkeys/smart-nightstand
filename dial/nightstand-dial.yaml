@@ -1,7 +1,7 @@
 # Nightstand dial: clock, alarm, meditations and calendar on an Elecrow
 # CrowPanel 1.28inch-HMI ESP32 Rotary Display (ESP32-S3, 240x240 round screen).
 #
-# Meditations play through the Bedroom Pi, which the dial talks to directly
+# Meditations play through the Pi, which the dial talks to directly
 # over the home network (see ../pi/bedroom_pi.py). Home Assistant gives the
 # dial the time and can show a calendar. The dial also sends Home Assistant
 # events (alarm, snooze, resume, off, clock press); the blueprint in

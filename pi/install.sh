@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs or updates the Bedroom Pi from this folder. Safe to run again.
+# Installs or updates the Pi side of Smart Nightstand from this folder. Safe to run again.
 #
 #   bash install.sh             First time: installs everything and asks a few
 #                               questions. After a git pull: updates.
@@ -257,7 +257,7 @@ systemctl --user restart bedroom-pi
 sleep 2
 if ! systemctl --user is-active --quiet bedroom-pi; then
   echo
-  echo "The Bedroom Pi service didn't start. To see why, run:"
+  echo "The Pi's service didn't start. To see why, run:"
   echo "  journalctl --user -u bedroom-pi -e"
   exit 1
 fi
