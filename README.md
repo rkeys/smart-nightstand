@@ -20,6 +20,7 @@ If you want them, you can also add a calendar page and have a click on the clock
 | microSD card and the Pi's power supply | Use the official power supply. A weak one makes the Pi drop Wi-Fi. |
 | [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is the knob. It's an ESP32-S3 with a round touchscreen and a dial. Other ESP32 boards might work if you rewrite the screen and dial settings, but I haven't tried. |
 | Bluetooth headphones | Any that pair over Bluetooth. |
+| A mount for the knob (optional) | [My 3D-printable mount on Printables](https://go.rebeccakeys.com/go/dial-mount). |
 | A speaker for the alarm | Any speaker Home Assistant can play to, like a Sonos, a Google Nest or a smart display. |
 | Home Assistant | The knob gets the time from it, and it plays the alarm on your speaker. It also runs the optional lights and calendar. |
 
@@ -74,6 +75,8 @@ Want more detail, or need to pair headphones by hand? It's all in [pi/README.md]
 1. Open **https://rkeys.github.io/pi-and-dial/** in Chrome, Edge or Firefox on your computer (not Safari).
 2. Plug in the knob with a USB-C cable that carries data (some only charge), click **Connect**, pick **USB JTAG/serial debug unit**, then click **Install**.
 3. Type in your Wi-Fi name and password when it asks.
+
+If you printed the [mount](https://go.rebeccakeys.com/go/dial-mount), put the knob in it now.
 
 ### 3. Home Assistant
 
