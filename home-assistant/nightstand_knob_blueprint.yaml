@@ -1,8 +1,9 @@
 blueprint:
   name: Nightstand knob
   description: >
-    Plays the knob's alarm on a speaker, and turns your bedside lights on or
-    off when you click the knob on its clock page. The lights are optional.
+    Plays the knob's alarm on a speaker, can run a wake-up script when it goes
+    off, and turns your bedside lights on or off when you click the knob on
+    its clock page. The script and the lights are optional.
     From https://github.com/rkeys/pi-and-dial
   domain: automation
   source_url: https://github.com/rkeys/pi-and-dial/blob/main/home-assistant/nightstand_knob_blueprint.yaml
@@ -35,6 +36,17 @@ blueprint:
           max: 100
           unit_of_measurement: "%"
           mode: slider
+    wake_script:
+      name: Wake-up script
+      description: >
+        Optional. Runs when the alarm goes off, alongside the sound. Use it to
+        wake up your house: fade a lamp up like a sunrise, open the blinds,
+        start the coffee. It runs once a morning, not again after a snooze.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: script
     lamps:
       name: Bedside lights
       description: >
@@ -98,9 +110,21 @@ variables:
   speaker: "{{ picked.get('entity_id', '') if picked is mapping else '' }}"
   sound_id: "{{ picked.get('media_content_id', '') if picked is mapping else '' }}"
   volume: !input volume
+  wake_script: !input wake_script
   sound_type: "{{ (picked.get('media_content_type', '') if picked is mapping else '') or 'music' }}"
 
 actions:
+  # Started rather than waited on, so a long script doesn't delay the sound.
+  - if:
+      - condition: template
+        value_template: >
+          {{ wake_script != '' and trigger.id == 'ring'
+             and trigger.event.event_type == 'esphome.nightstand_alarm' }}
+    then:
+      - action: script.turn_on
+        continue_on_error: true
+        target:
+          entity_id: "{{ wake_script }}"
   - choose:
       - conditions:
           - condition: trigger
