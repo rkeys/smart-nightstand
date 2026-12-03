@@ -36,7 +36,7 @@ For meditations, the knob talks to the Pi directly. Home Assistant isn't in the 
 
 There are three parts: the Pi, the knob, and Home Assistant. Do them in this order.
 
-### 1. The Pi
+### Part 1: The Pi
 
 1. Flash **Raspberry Pi OS Lite** onto the microSD card with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) (64-bit, or 32-bit on older Pis). In the Imager's settings, set:
    - the hostname to `bedroom-pi`
@@ -51,7 +51,7 @@ There are three parts: the Pi, the knob, and Home Assistant. Do them in this ord
    ssh <your user>@bedroom-pi.local
    ```
 
-5. Run these on the Pi:
+5. Run these on the Pi to download and launch the installer:
 
    ```sh
    sudo apt install -y git
@@ -59,7 +59,7 @@ There are three parts: the Pi, the knob, and Home Assistant. Do them in this ord
    bash pi-and-dial/pi/install.sh
    ```
 
-6. Answer the installer's questions. Have your headphones ready, because it'll ask you to put them in pairing mode.
+6. Answer the installer's questions. Have your headphones ready, because it will ask you to put them in pairing mode.
 7. At the end, the installer shows the Pi's **address** and a **pairing key**. Save both somewhere safe, like your password manager. You'll need them in part 3, and anyone on your Wi-Fi who has the key can control the Pi.
 8. Copy your meditations to the Pi. Open a new Terminal or PowerShell window on your computer (not logged in to the Pi) and run the one for your computer. These assume your meditations are in a folder called `Meditations` in your home folder, so change that if yours are somewhere else.
 
@@ -79,7 +79,7 @@ There are three parts: the Pi, the knob, and Home Assistant. Do them in this ord
 
 Want more detail, or need to pair headphones by hand? It's all in [pi/README.md](pi/README.md).
 
-### 2. The knob
+### Part 2: The knob
 
 1. Open **https://rkeys.github.io/pi-and-dial/** in Chrome, Edge or Firefox on your computer (not Safari).
 2. Plug in the knob with a USB-C cable that carries data (some only charge).
@@ -87,7 +87,7 @@ Want more detail, or need to pair headphones by hand? It's all in [pi/README.md]
 4. Type in your Wi-Fi name and password when it asks.
 5. If you printed the [mount](https://go.rebeccakeys.com/go/dial-mount), put the knob in it.
 
-### 3. Home Assistant
+### 3. Part 3: Home Assistant
 
 1. Within 15 minutes of the knob turning on, Home Assistant finds it. Go to **Settings > Devices & services** and click **Add** on the knob. If you miss the window, unplug the knob and plug it back in.
 
@@ -155,4 +155,4 @@ The pairing key means other devices on your Wi-Fi can't control the Pi, and some
 
 ## License
 
-[MIT](LICENSE). It comes with no warranty, so use it at your own risk.
+[MIT](LICENSE)
