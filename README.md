@@ -19,7 +19,7 @@ If you want them, you can also add a calendar page and have a click on the clock
 | Raspberry Pi with Wi-Fi and Bluetooth | I use a Pi 3 B+, which is honestly more than this needs. A Pi Zero 2 W, 3, 4 or 5 should work too, or any Debian or Ubuntu computer with Bluetooth. I haven't tested those. |
 | microSD card and the Pi's power supply | Use the official power supply. A weak one makes the Pi drop Wi-Fi. |
 | [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is the knob. It's an ESP32-S3 with a round touchscreen and a dial. Other ESP32 boards might work if you rewrite the screen and dial settings, but I haven't tried. |
-| Bluetooth headphones | I use AirPods. |
+| Bluetooth headphones | Any that pair over Bluetooth. |
 | A speaker for the alarm | Any speaker Home Assistant can play to, like a Sonos, a Google Nest or a smart display. |
 | Home Assistant | The knob gets the time from it, and it plays the alarm on your speaker. It also runs the optional lights and calendar. |
 
@@ -98,7 +98,7 @@ You're set. Turn to the alarm page, pick a time, and click to turn it on.
 
 ### Extras
 
-**Turn on your lights from the clock.** In the blueprint's automation, pick one or more lights in **Bedside lights**, and set how bright and what color they come on. Clicking the knob on the clock page turns them on or off, even with the screen dark. Mine come on dim and red.
+**Turn on your lights from the clock.** In the blueprint's automation, pick one or more lights in **Bedside lights**, and set how bright and what color they come on. Clicking the knob on the clock page turns them on or off, even with the screen dark.
 
 **Add a calendar page.** The steps are at the top of [home-assistant/nightstand_calendar.yaml](home-assistant/nightstand_calendar.yaml). Without it, the knob just doesn't show a calendar page.
 
