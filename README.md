@@ -90,8 +90,14 @@ Want more detail, or need to pair headphones by hand? It's all in [pi/README.md]
 ### 3. Home Assistant
 
 1. Within 15 minutes of the knob turning on, Home Assistant finds it. Go to **Settings > Devices & services** and click **Add** on the knob. If you miss the window, unplug the knob and plug it back in.
+
+   ![The knob under Discovered in Home Assistant, with an Add button](docs/images/ha-discovered-knob.png)
+
 2. Open the knob's device page: **Settings > Devices & services > ESPHome**, then click the knob.
 3. Under **Configuration**, paste the pairing key from part 1 into **Pi pairing key**. Your meditations show up on the knob a few seconds later. (Lost the key? Run `bash ~/pi-and-dial/pi/install.sh --show-key` on the Pi.)
+
+   ![The Pi address and Pi pairing key fields on the knob's device page](docs/images/ha-pi-pairing-key.png)
+
 4. If the knob says "Pi not connected", it can't find the Pi by its name, `bedroom-pi.local`. Some Wi-Fi routers don't support names like that. In the same **Configuration** section, replace what's in **Pi address** with the Pi's IP address. To find it, run `hostname -I` on the Pi and use the first number, something like `192.168.1.23`.
 5. Add the blueprint with this button, then click **Create automation**:
 
