@@ -60,6 +60,6 @@ For anyone changing the knob or writing their own controller. Every request exce
 | Request | What it does |
 | --- | --- |
 | `GET /status` | What's playing (`state`: `playing`, `paused`, `stopped` or `connecting`; `id`; `title`; headphone `volume` or null) and the list version. |
-| `GET /meditations` | `items`: one `id\|title` line per meditation, sorted by title. `art_url`: replace `{id}` to get a 150×150 JPEG. |
+| `GET /meditations` | `items`: one `id\|title` line per meditation, in tonight's shuffled order (new each day at noon). The headphones' next and previous follow the same order. `art_url`: replace `{id}` to get a 150×150 JPEG. |
 | `POST /meditation` | `{"action": "press" \| "play" \| "pause" \| "resume" \| "stop", "id": "..."}`, or `{"action": "volume", "level": 0-100}`. `press` pauses if anything is playing, resumes if `id` is paused, and otherwise plays `id`. `play` with no `id` plays a random one. |
 | `GET /art/<id>.jpg` | Album art. No signature needed. |

@@ -41,6 +41,7 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import datetime, timedelta
 import tomllib
 import urllib.parse
 from pathlib import Path
@@ -178,7 +179,7 @@ class Meditations:
         self.scan_lock = threading.Lock()
         self.items = {}  # id -> (path relative to music_dir, title)
         self.signature = None
-        self.version = ""  # changes whenever the list does
+        self.version = ""  # changes whenever the files do
         self.connecting = False
         self.last = ("stopped", None)  # MPD's (state, file) at the last change
         self.current = {"state": "stopped", "id": None, "title": None, "volume": None}
@@ -221,15 +222,30 @@ class Meditations:
                 json.dumps(sorted((i, t) for i, (_, t) in items.items())).encode()
             ).hexdigest()[:8]
 
+    def night(self):
+        """Today's date, or yesterday's before noon. A night runs noon to noon."""
+        return (datetime.now() - timedelta(hours=12)).date().isoformat()
+
     def ordered(self):
-        """[(id, (path, title))] sorted by title: the knob's and the queue's order."""
+        """[(id, (path, title))] in tonight's shuffled order.
+
+        The knob shows this order and the queue plays it, so the headphones'
+        next and previous match the knob. It's the same all night, even after
+        a restart, and new each day at noon.
+        """
         with self.lock:
-            return sorted(self.items.items(), key=lambda kv: kv[1][1].lower())
+            items = sorted(self.items.items(), key=lambda kv: kv[1][1].lower())
+        random.Random(self.night()).shuffle(items)
+        return items
+
+    def list_version(self):
+        """Changes when the files change and each day at noon."""
+        return hashlib.sha1(f"{self.version} {self.night()}".encode()).hexdigest()[:8]
 
     def listing(self, base_url):
         return {
-            "version": self.version,
-            # One "id|title" line per meditation, sorted by title.
+            "version": self.list_version(),
+            # One "id|title" line per meditation, in tonight's order.
             "items": "\n".join(f"{i}|{title}" for i, (_, title) in self.ordered()),
             "art_url": f"{base_url}/art/{{id}}.jpg",
         }
@@ -452,7 +468,7 @@ class App:
     def status(self):
         return {
             "meditation": self.meditations.current,
-            "list": self.meditations.version,
+            "list": self.meditations.list_version(),
         }
 
     def handle(self, method, path, body):

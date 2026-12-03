@@ -147,7 +147,7 @@ class ServerTest(unittest.TestCase):
         status, data = self.request("GET", "/status")
         self.assertEqual(status, 200)
         reply = json.loads(data)
-        self.assertEqual(reply["list"], "v1")
+        self.assertEqual(reply["list"], self.app.meditations.list_version())
 
     def test_meditation_list(self):
         status, data = self.request("GET", "/meditations")
@@ -155,6 +155,24 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(reply["items"], "abcd1234|A title")
         self.assertTrue(reply["art_url"].endswith("/art/{id}.jpg"))
+
+    def test_order_is_shuffled_and_changes_at_noon(self):
+        m = self.app.meditations
+        m.items = {f"id{n:03}": (f"{n}.mp3", f"Title {n:03}") for n in range(50)}
+        nights = iter(["2026-12-01", "2026-12-01", "2026-12-02"])
+        m.night = lambda: next(nights)
+        first, again, tomorrow = m.ordered(), m.ordered(), m.ordered()
+        self.assertEqual(first, again)
+        self.assertNotEqual(first, tomorrow)
+        self.assertNotEqual(first, sorted(first, key=lambda kv: kv[1][1]))
+        self.assertEqual(sorted(first), sorted(tomorrow))
+
+    def test_list_version_changes_at_noon(self):
+        m = self.app.meditations
+        m.night = lambda: "2026-12-01"
+        before = m.list_version()
+        m.night = lambda: "2026-12-02"
+        self.assertNotEqual(before, m.list_version())
 
     def test_art_needs_no_signature(self):
         self.assertEqual(self.request("GET", "/art/abcd1234.jpg", signed=False), (200, b"jpeg"))

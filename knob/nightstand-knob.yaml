@@ -72,22 +72,18 @@ time:
       - seconds: 0
         then:
           - script.execute: update_clock
-      # New meditation order for the night, starting from its first one.
-      # Noon is also when weekends start and end.
+      # The Pi shuffles the meditations into a new order at noon. When that
+      # list arrives, start from its first one. Noon is also when weekends
+      # start and end.
       - hours: 12
         minutes: 0
         seconds: 0
         then:
-          - script.execute:
-              id: build_med_list
-              new_night: true
+          - lambda: id(med_new_night) = true;
           - script.execute: check_weekend
     on_time_sync:
       - script.execute: update_clock
       - script.execute: check_weekend
-      - script.execute:   # the shuffle needs the date, which arrives with the time
-          id: build_med_list
-          new_night: false
 
 # Optional calendar, from the "Nightstand agenda" template sensor in Home
 # Assistant (../home-assistant/nightstand_calendar.yaml). Without it, the
@@ -136,15 +132,13 @@ text_sensor:
 
   # Meditations from the Pi, filled in by poll_pi and fetch_med_list.
   # Each changes only when the Pi reports something new.
-  # med_items: one "id|title" line per meditation, sorted by title.
+  # med_items: one "id|title" line per meditation, in the Pi's order.
   - platform: template
     id: med_items
     internal: true
     update_interval: never
     on_value:
-      - script.execute:
-          id: build_med_list
-          new_night: false
+      - script.execute: build_med_list
   # Album art address with {id} in place of the meditation's ID
   - platform: template
     id: med_art_url
@@ -354,6 +348,11 @@ globals:
   - id: med_list_version
     type: std::string
     restore_value: false
+  # Set at noon: the next list from the Pi is a new night's order
+  - id: med_new_night
+    type: bool
+    restore_value: false
+    initial_value: "false"
   - id: pi_polling
     type: bool
     restore_value: false
@@ -880,18 +879,16 @@ script:
                 if (count == 0) lv_obj_remove_flag(empty, LV_OBJ_FLAG_HIDDEN);
                 else lv_obj_add_flag(empty, LV_OBJ_FLAG_HIDDEN);
 
-  # Builds the meditation list from the Pi's "id|title" lines, shuffled.
-  # The shuffle is seeded with the date, counting days from noon to noon,
-  # so the order is new each night and stays the same through the night
-  # (also across midnight and restarts). new_night starts at the first
-  # meditation; otherwise the one on screen stays selected.
+  # Builds the meditation list from the Pi's "id|title" lines. The Pi
+  # shuffles them into a new order each day at noon, so the knob and the
+  # headphones' next and previous follow the same order. A new night starts
+  # at the first meditation; otherwise the one on screen stays selected.
   - id: build_med_list
     mode: queued
-    parameters:
-      new_night: bool
     then:
       - lambda: |-
-          std::string selected = (!new_night && id(med_index) < (int) id(med_ids).size()) ? id(med_ids)[id(med_index)] : "";
+          std::string selected = (!id(med_new_night) && id(med_index) < (int) id(med_ids).size()) ? id(med_ids)[id(med_index)] : "";
+          id(med_new_night) = false;
 
           std::vector<std::string> ids, titles;
           const std::string &items = id(med_items).state;
@@ -905,31 +902,6 @@ script:
             if (bar == std::string::npos) continue;
             ids.push_back(line.substr(0, bar));
             titles.push_back(line.substr(bar + 1));
-          }
-
-          // Seed: days since 1970 for the local date, minus one before noon
-          uint32_t seed = 1;
-          auto now = id(ha_time).now();
-          if (now.is_valid()) {
-            int y = now.year, m = now.month, d = now.day_of_month;
-            y -= m <= 2;
-            int era = y / 400;
-            int yoe = y - era * 400;
-            int doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
-            int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-            int days = era * 146097 + doe - 719468;
-            if (now.hour < 12) days -= 1;
-            seed = (uint32_t) days * 2654435761u + 1;
-          }
-
-          // Fisher-Yates shuffle with a small xorshift generator
-          for (int i = (int) ids.size() - 1; i > 0; i--) {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            int j = seed % (i + 1);
-            std::swap(ids[i], ids[j]);
-            std::swap(titles[i], titles[j]);
           }
 
           id(med_ids) = ids;
