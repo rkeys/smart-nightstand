@@ -1,6 +1,8 @@
 # Nightstand dial
 
-ESPHome firmware for the [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg) (affiliate link: I earn a small commission if you buy through it, at no extra cost to you): an ESP32-S3 with a 240×240 round touchscreen (GC9A01A screen, CST816 touch) and a turning ring you can also press. Most people should use the install page in the [main README](../README.md) and never touch these files.
+ESPHome firmware for the [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)*: an ESP32-S3 with a 240×240 round touchscreen (GC9A01A screen, CST816 touch) and a turning ring you can also press. Most people should use the install page in the [main README](../README.md) and never touch these files.
+
+\* This is an affiliate link, which sends me a small commission at no extra cost to you. Thank you for supporting my work!
 
 | File | What it is |
 | --- | --- |
