@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Nightstand knob installer</title>
+  <title>Nightstand dial installer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
@@ -81,15 +81,15 @@
 </head>
 <body>
   <main>
-    <h1>Set up your nightstand knob</h1>
+    <h1>Set up your nightstand dial</h1>
     <p>This puts the firmware on an <a href="https://tidd.ly/4za7Jzg">Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display</a>*. It takes a couple of minutes.</p>
     <ol>
-      <li>Plug the knob into this computer with a USB-C cable that carries data. Some cables only charge.</li>
+      <li>Plug the dial into this computer with a USB-C cable that carries data. Some cables only charge.</li>
       <li>Click <strong>Connect</strong>, pick <strong>USB JTAG/serial debug unit</strong> from the list, then click <strong>Install</strong>.</li>
       <li>When it asks, type in your Wi-Fi name and password.</li>
     </ol>
     <div class="install">
-      <esp-web-install-button id="installer" manifest="firmware/nightstand-knob.manifest.json">
+      <esp-web-install-button id="installer" manifest="firmware/nightstand-dial.manifest.json">
         <button slot="activate" class="go">Connect</button>
       </esp-web-install-button>
       <!-- Shown instead when this browser can't install firmware -->
@@ -126,8 +126,8 @@
       const CLOSE_ICON = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' +
         '<path fill="currentColor" d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 ' +
         '6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>';
-      // The page calls the firmware "Nightstand knob", but the knob reports
-      // its firmware ID. Match on the ID, so a knob that already has this
+      // The page calls the firmware "Nightstand dial", but the dial reports
+      // its firmware ID. Match on the ID, so a dial that already has this
       // firmware is offered an update that keeps its settings.
       document.getElementById("installer").overrides = {
         checkSameFirmware: (manifest, info) => info.firmware === "pi-and-dial.nightstand-knob",
@@ -183,7 +183,7 @@
             x.innerHTML = CLOSE_ICON;
             x.addEventListener("click", () => {
               const flashing = ["erasing", "writing"].includes(this._installState?.state);
-              if (flashing && !confirm("Stop installing? The knob won't work until you install again.")) return;
+              if (flashing && !confirm("Stop installing? The dial won't work until you install again.")) return;
               this._closeDialog();
             });
             dialog.append(x);
@@ -196,7 +196,7 @@
             headline.style.display = dialog.querySelector(":scope > ewt-page-progress") ? "none" : "";
           }
 
-          // The connected screen shows what the knob reports about itself: its
+          // The connected screen shows what the dial reports about itself: its
           // network name and firmware ID ("nightstand-knob",
           // "pi-and-dial.nightstand-knob 2026.12.01.2218 (ESP32-S3)"). For this
           // firmware, say it in words instead. Other firmware is left as is.
@@ -210,7 +210,7 @@
             const name = document.createElement("div");
             name.slot = "headline";
             name.className = "friendly";
-            name.textContent = "Connected to your nightstand knob";
+            name.textContent = "Connected to your nightstand dial";
             const version = document.createElement("div");
             version.slot = "supporting-text";
             version.className = "friendly";
@@ -225,7 +225,7 @@
           while (walker.nextNode()) {
             const node = walker.currentNode;
             if (node.data.includes("pi-and-dial.nightstand-knob")) {
-              node.data = node.data.replaceAll("pi-and-dial.nightstand-knob", "Nightstand knob");
+              node.data = node.data.replaceAll("pi-and-dial.nightstand-knob", "Nightstand dial");
             }
           }
 
@@ -258,7 +258,7 @@
           }
 
           // "Failed to initialize" means the installer couldn't reach the
-          // knob: most often a cable pulled out mid-install or one that only
+          // dial: most often a cable pulled out mid-install or one that only
           // charges. Its own advice (hold BOOT, click INSTALL) rarely fits this
           // board, so say what to try instead.
           const failed = this._state === "INSTALL" && this._installState?.state === "error";
@@ -268,7 +268,7 @@
               this._reachLabel = document.createElement("span");
               const strong = document.createElement("strong");
               strong.textContent = "Reconnect";
-              this._reachLabel.append("Couldn't reach the knob. Check that it's still plugged in, then click ",
+              this._reachLabel.append("Couldn't reach the dial. Check that it's still plugged in, then click ",
                 strong, ". If it keeps happening, try a different USB cable or port.");
             }
             if (message.label !== this._reachLabel) message.label = this._reachLabel;
@@ -291,8 +291,8 @@
         };
       });
     </script>
-    <p>Then add the knob in Home Assistant within 15 minutes and pick up the setup in the
-      <a href="https://github.com/rkeys/pi-and-dial#3-home-assistant">README</a>.</p>
+    <p>Then add the dial in Home Assistant within 15 minutes and pick up the setup in the
+      <a href="https://github.com/rkeys/smart-nightstand#part-3-home-assistant">README</a>.</p>
     <p class="fine">* That's an affiliate link, so I earn a small commission if you buy through it, at no extra cost to you. Thank you for supporting my work!</p>
   </main>
 </body>

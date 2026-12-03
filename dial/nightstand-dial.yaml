@@ -1,20 +1,22 @@
-# Nightstand knob: clock, alarm, meditations and calendar on an Elecrow
+# Nightstand dial: clock, alarm, meditations and calendar on an Elecrow
 # CrowPanel 1.28inch-HMI ESP32 Rotary Display (ESP32-S3, 240x240 round screen).
 #
-# Meditations play through the Bedroom Pi, which the knob talks to directly
+# Meditations play through the Bedroom Pi, which the dial talks to directly
 # over the home network (see ../pi/bedroom_pi.py). Home Assistant gives the
-# knob the time and can show a calendar. The knob also sends Home Assistant
+# dial the time and can show a calendar. The dial also sends Home Assistant
 # events (alarm, snooze, resume, off, clock press); the blueprint in
 # ../home-assistant uses them to play the alarm on a speaker and toggle a lamp.
 #
-# Settings you change in Home Assistant, on the knob's device page:
+# Settings you change in Home Assistant, on the dial's device page:
 #   Pi address        where the Pi is (default bedroom-pi.local)
 #   Pi pairing key    from the Pi: bash install.sh --show-key
 #   Skip weekends     turns the alarm off Friday noon to Sunday noon
 
 esphome:
+  # The network name stays "nightstand-knob" from before the project was
+  # renamed, so existing dials keep their Home Assistant entities.
   name: nightstand-knob
-  friendly_name: Nightstand Knob
+  friendly_name: Nightstand Dial
   on_boot:
     priority: -100   # runs after everything else, including the screen, is set up
     then:
@@ -42,9 +44,9 @@ psram:
 
 logger:
 
-# Home Assistant sets the encryption key when you add the knob. It can only
-# be set in the first 15 minutes after the knob powers on; after that,
-# unplug the knob and plug it back in.
+# Home Assistant sets the encryption key when you add the dial. It can only
+# be set in the first 15 minutes after the dial powers on; after that,
+# unplug the dial and plug it back in.
 api:
   encryption:
 
@@ -53,11 +55,11 @@ provisioning:
 
 # No firmware updates over the network in this file, so nobody on your
 # Wi-Fi can replace the firmware. The install page's firmware updates from
-# GitHub (nightstand-knob.factory.yaml). If you build your own version in
+# GitHub (nightstand-dial.factory.yaml). If you build your own version in
 # the ESPHome Device Builder, add an "ota:" block with your own key there.
 
-# Wi-Fi is set from the install page in the browser. If the knob can't
-# connect, it starts its own "Nightstand Knob" network for 15 minutes after
+# Wi-Fi is set from the install page in the browser. If the dial can't
+# connect, it starts its own "Nightstand Dial" network for 15 minutes after
 # powering on, to set it from a phone.
 wifi:
   ap:
@@ -93,7 +95,7 @@ text_sensor:
   # By default, bright means the sun is up. To choose for yourself, make a
   # template binary sensor helper in Home Assistant named "Nightstand bright
   # screen" (binary_sensor.nightstand_bright_screen), for example "on while
-  # the sun is up or a bedroom light is on". Once it exists, the knob follows
+  # the sun is up or a bedroom light is on". Once it exists, the dial follows
   # it instead, and anything but "on" means dim.
   - platform: homeassistant
     id: bright_screen
@@ -205,7 +207,7 @@ text_sensor:
                 tile_id: tile_med
             - script.execute: wake_screen
 
-# Settings, on the knob's device page in Home Assistant. Saved on the knob.
+# Settings, on the dial's device page in Home Assistant. Saved on the dial.
 text:
   - platform: template
     id: pi_address
@@ -271,7 +273,7 @@ globals:
     type: int
     restore_value: false
     initial_value: "0"
-  - id: last_press_ms   # when the knob was last pressed, to spot double clicks
+  - id: last_press_ms   # when the dial was last pressed, to spot double clicks
     type: uint32_t
     restore_value: false
     initial_value: "0"
@@ -600,7 +602,7 @@ script:
 
   # --- Talking to the Pi ----------------------------------------------------
   # Every request is signed with the pairing key (see ../pi/bedroom_pi.py).
-  # Nothing is sent until the knob knows the time and has a key.
+  # Nothing is sent until the dial knows the time and has a key.
 
   # Sends a command. path is for example "/meditation"; payload is JSON.
   - id: pi_post
@@ -745,7 +747,7 @@ script:
 
   # Skip weekends: turns the alarm off on Friday at noon (if it's on) and
   # back on Sunday at noon (if this turned it off). Runs at noon and when the
-  # clock syncs after a restart, so a noon missed while the knob was off is
+  # clock syncs after a restart, so a noon missed while the dial was off is
   # caught up. Each weekend is handled once, so an alarm you turn on over the
   # weekend stays on. If the alarm was already off on Friday, it stays off.
   - id: check_weekend
@@ -880,7 +882,7 @@ script:
                 else lv_obj_add_flag(empty, LV_OBJ_FLAG_HIDDEN);
 
   # Builds the meditation list from the Pi's "id|title" lines. The Pi
-  # shuffles them into a new order each day at noon, so the knob and the
+  # shuffles them into a new order each day at noon, so the dial and the
   # headphones' next and previous follow the same order. A new night starts
   # at the first meditation; otherwise the one on screen stays selected.
   - id: build_med_list
@@ -1062,7 +1064,7 @@ script:
                 lv_obj_set_style_text_color(status, lv_color_hex(color), 0);
 
   # Downloads the selected meditation's album art from the Pi. Waits 100 ms
-  # for the knob to stop turning so it doesn't fetch every image it passes.
+  # for the dial to stop turning so it doesn't fetch every image it passes.
   - id: load_med_art
     mode: restart
     then:
@@ -1151,7 +1153,7 @@ interval:
 
 sensor:
   - platform: rotary_encoder
-    name: "Knob"
+    name: "Dial"
     # Pull-ups hold the dial's pins steady between clicks, so electrical
     # noise isn't read as extra turns.
     pin_a:
@@ -1171,7 +1173,7 @@ sensor:
     # registering as a click and an unclick. Leftover quarter-steps carry
     # over to the next click.
     resolution: 4
-    # The knob keeps a running total, which never drops any. Each change
+    # The dial keeps a running total, which never drops any. Each change
     # acts on what's new since the last one, so a fast spin ends in the
     # right place. Starts from 0 at boot to match knob_last.
     # The dial sometimes reports a burst of 7-20 false clicks in the middle
@@ -1243,7 +1245,7 @@ sensor:
 
 binary_sensor:
   - platform: gpio
-    name: "Knob Press"
+    name: "Dial Press"
     pin:
       number: GPIO41
       inverted: true
@@ -1370,7 +1372,7 @@ light:
     restore_mode: ALWAYS_OFF   # wake_screen turns it on at boot
 
 # Requests to the Pi, and album art for the meditation page. Two at a time,
-# so a knob press doesn't wait behind a status check.
+# so a dial press doesn't wait behind a status check.
 http_request:
   timeout: 4s
   max_concurrent_requests: 2
@@ -1645,7 +1647,7 @@ lvgl:
                   text_font: montserrat_16
                   text_color: 0xD9C7A7
               # Rows are added by the update_calendar script.
-              # Swipe up/down or turn the knob to scroll.
+              # Swipe up/down or turn the dial to scroll.
               - obj:
                   id: cal_list
                   align: TOP_MID

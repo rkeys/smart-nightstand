@@ -1,16 +1,16 @@
 blueprint:
-  name: Nightstand knob
+  name: Smart Nightstand
   description: >
-    Plays the knob's alarm on a speaker, can run a wake-up script when it goes
-    off, and turns your bedside lights on or off when you click the knob on
+    Plays the dial's alarm on a speaker, can run a wake-up script when it goes
+    off, and turns your bedside lights on or off when you click the dial on
     its clock page. The script and the lights are optional.
-    From https://github.com/rkeys/pi-and-dial
+    From https://github.com/rkeys/smart-nightstand
   domain: automation
-  source_url: https://github.com/rkeys/pi-and-dial/blob/main/home-assistant/nightstand_knob_blueprint.yaml
+  source_url: https://github.com/rkeys/smart-nightstand/blob/main/home-assistant/smart_nightstand_blueprint.yaml
   input:
-    knob:
-      name: Knob
-      description: Your nightstand knob.
+    dial:
+      name: Dial
+      description: Your nightstand dial.
       selector:
         device:
           filter:
@@ -50,7 +50,7 @@ blueprint:
     lamps:
       name: Bedside lights
       description: >
-        Clicking the knob on its clock page turns these on or off, even with
+        Clicking the dial on its clock page turns these on or off, even with
         the screen dark. Leave it empty if you don't want this.
       default: []
       selector:
@@ -87,19 +87,19 @@ triggers:
       - esphome.nightstand_alarm
       - esphome.nightstand_alarm_resume
     event_data:
-      device_id: !input knob
+      device_id: !input dial
   - trigger: event
     id: stop
     event_type:
       - esphome.nightstand_alarm_snooze
       - esphome.nightstand_alarm_off
     event_data:
-      device_id: !input knob
+      device_id: !input dial
   - trigger: event
     id: clock
     event_type: esphome.nightstand_clock_press
     event_data:
-      device_id: !input knob
+      device_id: !input dial
 
 variables:
   picked: !input sound

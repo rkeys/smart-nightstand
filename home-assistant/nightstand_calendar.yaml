@@ -1,7 +1,7 @@
-# Optional: the nightstand knob's calendar page.
+# Optional: the nightstand dial's calendar page.
 #
 # Before 6 PM the page lists the rest of today; from 6 PM on, tomorrow.
-# Without this file, the knob hides the calendar page.
+# Without this file, the dial hides the calendar page.
 #
 # 1. Connect a calendar to Home Assistant, for example Google Calendar:
 #    https://www.home-assistant.io/integrations/google/
@@ -17,7 +17,7 @@
 #        packages:
 #          nightstand_calendar: !include nightstand_calendar.yaml
 #
-# 4. Restart Home Assistant. The calendar page shows up on the knob within a
+# 4. Restart Home Assistant. The calendar page shows up on the dial within a
 #    minute.
 
 template:

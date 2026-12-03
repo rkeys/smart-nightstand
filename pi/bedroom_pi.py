@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""Bedroom Pi: bedtime meditations for the nightstand knob.
+"""Bedroom Pi: bedtime meditations for the nightstand dial.
 
-The nightstand knob is the controller and screen; this script plays the
-meditations. The knob talks to it directly over the home network (HTTP on
+The nightstand dial is the controller and screen; this script plays the
+meditations. The dial talks to it directly over the home network (HTTP on
 port 8080). Home Assistant isn't involved, so meditations keep working when
-Home Assistant is down. (The alarm is the knob's: it plays on a speaker in
+Home Assistant is down. (The alarm is the dial's: it plays on a speaker in
 Home Assistant.)
 
-Every request from the knob is signed with the pairing key that install.sh
+Every request from the dial is signed with the pairing key that install.sh
 made (see "Requests" below). Requests without a valid signature are refused.
 Only album art is served without one.
 
-Meditations: the audio files in ~/Music are listed for the knob's meditation
+Meditations: the audio files in ~/Music are listed for the dial's meditation
 page (GET /meditations), with album art. POST /meditation connects the
 headphones and plays, pauses, resumes, or sets their volume. Playback only
 starts if the headphones connect, and pauses if they disconnect, so nothing
-plays out loud. The queue holds every meditation in the knob's order, and
+plays out loud. The queue holds every meditation in the dial's order, and
 single mode is turned on before each play or resume, so a meditation stops
 when it ends instead of moving on to the next one. Next and previous (from
 the headphones' buttons) still move through the queue.
 
-Requests: the knob adds ?ts=<unix time>&sig=<hex> to the URL, where sig is
+Requests: the dial adds ?ts=<unix time>&sig=<hex> to the URL, where sig is
 HMAC-SHA256(key, "<ts>\\n<METHOD>\\n<path>\\n<body>"). The Pi accepts a
 request only if ts is within two minutes of its own clock and the same
 signature hasn't been used before, so a captured request can't be sent
@@ -51,7 +51,7 @@ CONFIG_FILE = HERE / "config.toml"
 ART_DIR = HERE / "art"
 
 AUDIO_TYPES = {".mp3", ".m4a", ".flac", ".ogg", ".opus", ".wav"}
-# How far the knob's clock and the Pi's may differ for a signed request.
+# How far the dial's clock and the Pi's may differ for a signed request.
 MAX_CLOCK_DIFFERENCE = 120  # seconds
 MAX_BODY = 4096  # bytes
 
@@ -129,7 +129,7 @@ def local_ip():
 
 
 class Signer:
-    """Checks the knob's request signatures."""
+    """Checks the dial's request signatures."""
 
     def __init__(self, key, clock=time.time):
         self.key = key.encode()
@@ -145,7 +145,7 @@ class Signer:
         """None if the request is signed with the pairing key and fresh.
 
         Otherwise why not: "key" (missing or wrong signature, so probably
-        the wrong pairing key), "clock" (the knob's clock is off) or "repeat"
+        the wrong pairing key), "clock" (the dial's clock is off) or "repeat"
         (this exact request was already used).
         """
         try:
@@ -175,7 +175,7 @@ class Meditations:
         self.art_size = config["meditations"]["art_size"]
         self.headphones = config["bluetooth"]["headphones"]
         self.lock = threading.Lock()
-        self.command_lock = threading.Lock()  # one knob press at a time
+        self.command_lock = threading.Lock()  # one dial press at a time
         self.scan_lock = threading.Lock()
         self.items = {}  # id -> (path relative to music_dir, title)
         self.signature = None
@@ -229,8 +229,8 @@ class Meditations:
     def ordered(self):
         """[(id, (path, title))] in tonight's shuffled order.
 
-        The knob shows this order and the queue plays it, so the headphones'
-        next and previous match the knob. It's the same all night, even after
+        The dial shows this order and the queue plays it, so the headphones'
+        next and previous match the dial. It's the same all night, even after
         a restart, and new each day at noon.
         """
         with self.lock:
@@ -323,7 +323,7 @@ class Meditations:
             print(f"{path} isn't in MPD's library yet", file=sys.stderr)
 
     def fill_queue(self):
-        """Make the queue every meditation in the knob's order; return it.
+        """Make the queue every meditation in the dial's order; return it.
 
         Only rebuilt when files were added or removed, so switching between
         meditations doesn't clear it.
@@ -372,7 +372,7 @@ class Meditations:
         self.refresh()
 
     def set_level(self, level):
-        """The knob's volume page: set the headphones to level percent."""
+        """The dial's volume page: set the headphones to level percent."""
         sink = headphone_sink()
         if sink:
             level = max(0, min(100, int(level)))
@@ -430,7 +430,7 @@ def read_tags(path):
 
 
 def clean_title(title, fallback):
-    # "|" and newlines separate fields in the list sent to the knob.
+    # "|" and newlines separate fields in the list sent to the dial.
     title = re.sub(r"[|\n]", " ", title or fallback)
     title = re.sub(r"\s*\(\d+ of \d+\)\s*$", "", title)
     return " ".join(title.split()) or fallback
@@ -454,7 +454,7 @@ def save_art(data, path, size):
 
 
 class App:
-    """Ties the meditations and the knob's requests together."""
+    """Ties the meditations and the dial's requests together."""
 
     def __init__(self, config):
         self.config = config
@@ -552,7 +552,7 @@ def make_handler(app):
             query = urllib.parse.parse_qs(url.query)
             problem = app.signer.check(self.command, url.path, query, body)
             if problem == "key":
-                # The knob shows "Add the pairing key" for this one only.
+                # The dial shows "Add the pairing key" for this one only.
                 return self.reply(401, {"error": "wrong or missing pairing key"})
             if problem:
                 return self.reply(403, {"error": f"refused ({problem})"})

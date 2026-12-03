@@ -5,13 +5,13 @@
 #                               questions. After a git pull: updates.
 #   bash install.sh --setup     Asks the questions again (new headphones
 #                               or pairing key).
-#   bash install.sh --show-key  Shows the pairing key for the knob.
+#   bash install.sh --show-key  Shows the pairing key for the dial.
 set -e
 cd "$(dirname "$0")"
 HERE=$(pwd)
 CONFIG=config.toml
-LOG=/tmp/pi-and-dial-install.log
-RESTART_LIST=/tmp/pi-and-dial-restart.$$
+LOG=/tmp/smart-nightstand-install.log
+RESTART_LIST=/tmp/smart-nightstand-restart.$$
 
 # Colors, only when printing to a terminal
 if [ -t 1 ]; then
@@ -29,7 +29,7 @@ show_key() {
   echo
   echo "You'll use both in part 3 of the README, so save them somewhere safe,"
   echo "like your password manager. Anyone on your Wi-Fi who has the key can"
-  echo "control the Pi. To see them again: bash ~/pi-and-dial/pi/install.sh --show-key"
+  echo "control the Pi. To see them again: bash ~/smart-nightstand/pi/install.sh --show-key"
 }
 
 if [ "$1" = "--show-key" ]; then

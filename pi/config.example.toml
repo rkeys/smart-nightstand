@@ -3,8 +3,8 @@
 # To see the pairing key again: bash install.sh --show-key
 
 [api]
-# Pairing key the knob signs its requests with. install.sh makes a random
-# one. Paste it into the knob's "Pi pairing key" box in Home Assistant.
+# Pairing key the dial signs its requests with. install.sh makes a random
+# one. Paste it into the dial's "Pi pairing key" box in Home Assistant.
 key = "[YOUR PAIRING KEY]"
 port = 8080
 

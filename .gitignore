@@ -2,7 +2,7 @@
 __pycache__/
 # ESPHome build files and secrets
 .esphome/
-knob/.esphome/
+dial/.esphome/
 secrets.yaml
 # Pi settings and state (made on the Pi)
 pi/config.toml

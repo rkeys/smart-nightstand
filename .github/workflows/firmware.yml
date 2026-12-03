@@ -1,5 +1,5 @@
-# Builds the knob firmware and publishes the install page (GitHub Pages).
-# Runs when anything in knob/ or static/ changes on main, or by hand from
+# Builds the dial firmware and publishes the install page (GitHub Pages).
+# Runs when anything in dial/ or static/ changes on main, or by hand from
 # the Actions tab. While the repo is private, it only builds: the firmware
 # is under the run's "Artifacts" to download, and the page isn't published.
 name: Firmware
@@ -8,7 +8,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "knob/**"
+      - "dial/**"
       - "static/**"
       - ".github/workflows/firmware.yml"
   workflow_dispatch:
@@ -29,13 +29,13 @@ jobs:
       - name: Set the firmware version
         run: |
           version=$(date -u +%Y.%m.%d.%H%M)
-          sed -i "s/version: dev/version: \"$version\"/" knob/nightstand-knob.factory.yaml
+          sed -i "s/version: dev/version: \"$version\"/" dial/nightstand-dial.factory.yaml
 
       - name: Build
         id: esphome-build
         uses: esphome/build-action@v8.1.0
         with:
-          yaml-file: knob/nightstand-knob.factory.yaml
+          yaml-file: dial/nightstand-dial.factory.yaml
           version: 2026.11.1
           complete-manifest: true
 
@@ -48,9 +48,9 @@ jobs:
           cp "$BUILD_DIR"/*.bin site/firmware/
           # Without home_assistant_domain, the install page doesn't offer
           # "Add to Home Assistant", which opens HA's manual add form. Home
-          # Assistant finds the knob by itself (README part 3).
-          jq 'del(.home_assistant_domain) | .name = "Nightstand knob"' "$BUILD_DIR"/manifest.json \
-            > site/firmware/nightstand-knob.manifest.json
+          # Assistant finds the dial by itself (README part 3).
+          jq 'del(.home_assistant_domain) | .name = "Nightstand dial"' "$BUILD_DIR"/manifest.json \
+            > site/firmware/nightstand-dial.manifest.json
 
       - uses: actions/upload-pages-artifact@v5.0.0
         with:
