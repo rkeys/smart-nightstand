@@ -491,7 +491,7 @@ script:
                                                                : id(bright_screen).state == "on";
                   return bright ? 0.6 : 0.25;
 
-  # Turns the screen on, then off again after 5 seconds without input.
+  # Turns the screen on, then off again after 15 seconds without input.
   # Running it again restarts the countdown.
   - id: wake_screen
     mode: restart
@@ -511,16 +511,16 @@ script:
             bool bright = id(bright_screen).state.empty() ? id(sun_state).state == "above_horizon"
                                                          : id(bright_screen).state == "on";
             return bright ? 0.6 : 0.25;
-      - delay: 5s
+      - delay: 15s
       - wait_until:   # stays on while the alarm rings
           lambda: return id(alarm_phase) != 1;
       # On the meditation page, stays on while the headphones connect, up to
-      # 30 seconds in all. When it starts playing, the screen goes dark 5
+      # 30 seconds in all. When it starts playing, the screen goes dark 15
       # seconds later as usual (med_state restarts this script).
       - wait_until:
           condition:
             lambda: return !(id(current_page) == 3 && id(med_state).state == "connecting");
-          timeout: 25s
+          timeout: 15s
       - lambda: id(screen_on) = false;
       - light.turn_off: backlight
       - script.execute: return_home
@@ -812,9 +812,9 @@ script:
             - lambda: |-
                 lv_obj_t *list = (lv_obj_t *) id(cal_list);
                 lv_obj_clean(list);
-                // Rows stack top to bottom and grow to fit their text, so
-                // long names wrap onto more lines instead of being cut off.
-                lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+                // Each row is as tall as its text, so long names wrap onto
+                // more lines instead of being cut off. Rows stack from y.
+                int y = 0;
 
                 std::string label = id(cal_label).state;
                 std::string events = id(cal_events).state;
@@ -831,12 +831,9 @@ script:
                   lv_obj_t *row = lv_obj_create(list);
                   lv_obj_remove_style_all(row);
                   lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE);
+                  lv_obj_set_pos(row, 0, y);
                   lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
-                  lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
-                  lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-                  lv_obj_set_style_pad_top(row, 6, 0);
                   lv_obj_set_style_pad_bottom(row, 8, 0);
-                  lv_obj_set_style_pad_row(row, 2, 0);
                   if (count > 0) {
                     lv_obj_set_style_border_side(row, LV_BORDER_SIDE_TOP, 0);
                     lv_obj_set_style_border_width(row, 1, 0);
@@ -848,6 +845,9 @@ script:
                   lv_label_set_text(t, when.c_str());
                   lv_obj_set_style_text_font(t, id(font_text_18), 0);
                   lv_obj_set_style_text_color(t, lv_color_hex(when == "All day" ? 0x6B7A56 : 0x9A8C76), 0);
+                  lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 6);
+                  lv_obj_update_layout(t);
+                  int name_y = 6 + lv_obj_get_height(t) + 2;
 
                   lv_obj_t *n = lv_label_create(row);
                   lv_label_set_text(n, line.substr(bar + 1).c_str());
@@ -856,6 +856,9 @@ script:
                   lv_obj_set_style_text_align(n, LV_TEXT_ALIGN_CENTER, 0);
                   lv_obj_set_style_text_font(n, id(font_text_24), 0);
                   lv_obj_set_style_text_color(n, lv_color_hex(0xD9C7A7), 0);
+                  lv_obj_align(n, LV_ALIGN_TOP_MID, 0, name_y);
+                  lv_obj_update_layout(row);
+                  y += lv_obj_get_height(row);
                   count++;
                 }
 
