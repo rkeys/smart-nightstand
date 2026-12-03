@@ -6,25 +6,22 @@ Feel free to use this as-is or fork it and make it yours.
 
 ## What it does
 
-Turn the knob to set your alarm, click to turn it on or off. When it goes off in the morning, click to snooze (10 minutes, then 5, then 2, then 1) or double click to turn it off for the day. It skips weekends on its own, but you can still turn it on for a Saturday.
-
-At night, turn to pick a meditation and click to play. It only ever plays in your headphones, never out loud, and it stops when the meditation ends instead of rolling into the next one. Swipe over to the volume page and turn the knob to make it quieter.
-
-If you want them, you can also add a calendar page and have a click on the clock turn on your bedside lights. I use mine as a dim red nightlight for jotting things down at night.
+This replaces your clock, alarm, and calendar. It can play meditations, music, and alarms, and connects to Home Assistant for more advanced smart home automations.
 
 ## What you need
 
 | Part | Notes |
 | --- | --- |
-| Raspberry Pi with Wi-Fi and Bluetooth | I use a Pi 3 B+, which is honestly more than this needs. A Pi Zero 2 W, 3, 4 or 5 should work too, or any Debian or Ubuntu computer with Bluetooth. I haven't tested those. |
-| microSD card and the Pi's power supply | Use the official power supply. A weak one makes the Pi drop Wi-Fi. |
-| [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is the knob. It's an ESP32-S3 with a round touchscreen and a dial. Other ESP32 boards might work if you rewrite the screen and dial settings, but I haven't tried. |
+| Raspberry Pi with Wi-Fi and Bluetooth | I had an extra Pi 3 B+, and used that. A Pi Zero 2 W, 3, 4 or 5 should work too, or any Debian or Ubuntu computer with Bluetooth. I haven't tested those. |
+| microSD card and the Pi's power supply | Official power supply recommended to avoid Wi-Fi issues. |
+| [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is an ESP32-S3 with a round touchscreen and a dial. Other ESP32 boards may work if you rewrite the screen and dial settings, but I haven't tested. |
 | Bluetooth headphones | Any that pair over Bluetooth. |
 | A mount for the knob (optional) | [My 3D-printable mount on Printables](https://go.rebeccakeys.com/go/dial-mount). |
-| A speaker for the alarm | Any speaker Home Assistant can play to, like a Sonos, a Google Nest or a smart display. |
-| Home Assistant | The knob gets the time from it, and it plays the alarm on your speaker. It also runs the optional lights and calendar. |
+| A speaker for the alarm | Any speaker Home Assistant can play to, like a Sonos, a Google Nest or bluetooth speaker. |
+| Home Assistant | This runs the alarm, plus optional add-ons like calendar and light automations. |
 
-\* That's an affiliate link, so I earn a small commission if you buy through it, at no extra cost to you. Thank you for supporting my work!
+
+\* This is an affiliate link, which sends me a small commission at no extra cost to you. Thank you for supporting my work!
 
 ## How it fits together
 
@@ -33,7 +30,7 @@ If you want them, you can also add a calendar page and have a click on the clock
    └──> Home Assistant: time, the alarm speaker, and the optional lights and calendar
 ```
 
-For meditations, the knob talks to the Pi directly. Home Assistant isn't in the middle, so they keep working if it goes down. The alarm is different: the knob keeps the time and goes off on its own, but the sound plays through Home Assistant. **If your Wi-Fi or Home Assistant is down in the morning, the alarm won't make a sound.** The knob has no speaker of its own.
+For meditations, the knob talks to the Pi directly. Home Assistant isn't in the middle, so they keep working if it goes down. The alarm is different: the knob keeps the time and goes off on its own, but the sound plays through Home Assistant. **Important: If your Wi-Fi or Home Assistant is down in the morning, the alarm won't make a sound.** The knob has no speaker of its own.
 
 ## Setup
 
@@ -48,7 +45,7 @@ Flash **Raspberry Pi OS Lite** with [Raspberry Pi Imager](https://www.raspberryp
 - your time zone (match Home Assistant's)
 - SSH turned on, so you can log in from your computer
 
-Then log in (`ssh <your user>@bedroom-pi.local`) and run:
+After flashing the OS, log in (`ssh <your user>@bedroom-pi.local`) and run:
 
 ```sh
 sudo apt install -y git
@@ -56,7 +53,7 @@ git clone https://github.com/rkeys/pi-and-dial.git
 bash pi-and-dial/pi/install.sh
 ```
 
-The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you the Pi's **address** and a **pairing key**. Save both somewhere safe, like your password manager. You'll need them in step 3, and anyone on your Wi-Fi who has the key can control the Pi.
+The installer sets everything up and then asks you a few questions. Have your headphones ready, because it'll ask you to put them in pairing mode. At the end it shows you the Pi's **address** and a **pairing key**. Save both somewhere safe, like your password manager.You'll need them in step 3, and anyone on your Wi-Fi who has the key can control the Pi.
 
 Last thing on the Pi: copy over your meditations. From a Mac, for example:
 
