@@ -4,6 +4,8 @@ In an effort to keep my phone out of my bedroom, I built a smart nightstand dial
 
 Feel free to use it as-is, or fork it and make it yours.
 
+<img src="docs/images/dial-demo.gif" alt="Turning and clicking the dial on the nightstand to pick and play a meditation" width="600">
+
 ## What it does
 
 This replaces your clock, alarm, and calendar. It can play meditations, music, and alarms, and connects to Home Assistant for more advanced smart home automations.
