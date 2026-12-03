@@ -235,8 +235,13 @@ text:
       - lambda: id(pi_auth_failed) = false;
 
 globals:
-  # The dial's running total last time it changed, and the clicks since
+  # The dial's running total last time it changed, the quarter-steps not
+  # yet added up to a whole click, and the clicks since
   - id: knob_last
+    type: int
+    restore_value: false
+    initial_value: "0"
+  - id: knob_quarters
     type: int
     restore_value: false
     initial_value: "0"
@@ -1184,12 +1189,19 @@ sensor:
       mode:
         input: true
         pullup: true
-    # The knob keeps a running total of clicks, which never drops any.
-    # Each change acts on the clicks since the last one, so a fast spin
-    # ends in the right place. Starts from 0 at boot to match knob_last.
+    # Each click of the dial is four signal changes. resolution: 4 counts
+    # every one of them, and a click only counts once four have added up in
+    # the same direction (the same way Elecrow's demo firmware does it). A
+    # contact that flickers back and forth cancels itself out instead of
+    # registering as a click and an unclick. Leftover quarter-steps carry
+    # over to the next click.
+    resolution: 4
+    # The knob keeps a running total, which never drops any. Each change
+    # acts on what's new since the last one, so a fast spin ends in the
+    # right place. Starts from 0 at boot to match knob_last.
     # The dial sometimes reports a burst of 7-20 false clicks in the middle
-    # of a real one. A hand can't turn more than 3 clicks between two checks
-    # (many times a second), so bigger jumps are ignored.
+    # of a real one. A hand can't turn more than 3 clicks (12 quarter-steps)
+    # between two checks (many times a second), so bigger jumps are ignored.
     restore_mode: ALWAYS_ZERO
     # With the screen on, turning changes the alarm on the alarm page,
     # scrolls the calendar page, steps through meditations on the meditation
@@ -1198,11 +1210,15 @@ sensor:
     on_value:
       - lambda: |-
           int total = (int) x;
-          id(knob_steps) = total - id(knob_last);
+          int quarters = total - id(knob_last);
           id(knob_last) = total;
-          if (abs(id(knob_steps)) > 3) {
-            ESP_LOGW("knob", "Ignored a jump of %d clicks", id(knob_steps));
-            id(knob_steps) = 0;
+          id(knob_steps) = 0;
+          if (abs(quarters) > 12) {
+            ESP_LOGW("knob", "Ignored a jump of %d quarter-steps", quarters);
+          } else {
+            id(knob_quarters) += quarters;
+            id(knob_steps) = id(knob_quarters) / 4;
+            id(knob_quarters) -= 4 * id(knob_steps);
           }
       - if:
           condition:
