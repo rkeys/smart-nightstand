@@ -20,7 +20,7 @@ It has two parts:
 | Part | Notes |
 | --- | --- |
 | [Elecrow CrowPanel 1.28inch-HMI ESP32 Rotary Display](https://tidd.ly/4za7Jzg)* | This is the dial. Other ESP32 boards may work but are untested. |
-| For the mount (optional) | The two 3D-printed parts ([on Printables](https://go.rebeccakeys.com/go/dial-mount)), a 2-1/8" (54 mm) hole saw, 3 flat-head wood screws (#6 x 1/2") and a small screwdriver. It fits a nightstand side or other flat panel 17–22 mm (11/16"–7/8") thick. |
+| For the mount (optional) | The two 3D-printed parts ([on Printables](https://go.rebeccakeys.com/dial-mount)), a 2-1/8" (54 mm) hole saw, 3 flat-head wood screws (#6 x 1/2") and a small screwdriver. It fits a nightstand side or other flat panel 17–22 mm (11/16"–7/8") thick. |
 | Raspberry Pi with Wi-Fi and Bluetooth | I had an extra Pi 3 B+ and used that.<br><br>A Pi Zero 2 W, 3, 4 or 5 should work too, or any Debian or Ubuntu computer with Bluetooth. I haven't tested those. |
 | microSD card and the Pi's power supply | The official power supply is best. A weak one can make the Pi drop Wi-Fi. |
 | Bluetooth headphones | Any that pair over Bluetooth. |
@@ -121,9 +121,9 @@ Want more detail, or need to pair headphones by hand? See [pi/README.md](pi/READ
 
 You can leave the dial loose on your nightstand, but mounting it in the side looks cleanest and makes it easy to reach. The mount fits a 2-1/8" (54 mm) hole in any flat panel 17–22 mm thick.
 
-1. 3D-print the two parts. The print settings are on [Printables](https://go.rebeccakeys.com/go/dial-mount).
+1. 3D-print the two parts. The print settings are on [Printables](https://go.rebeccakeys.com/dial-mount).
 2. Read **Before you drill** on Printables. The inside of the panel needs a flat, clear area 80 mm (3-1/4") wide.
-3. Follow the install steps on [Printables](https://go.rebeccakeys.com/go/dial-mount) to drill the hole and screw the dial in.
+3. Follow the install steps on [Printables](https://go.rebeccakeys.com/dial-mount) to drill the hole and screw the dial in.
 4. Plug the dial into power.
 
 ### Extras
