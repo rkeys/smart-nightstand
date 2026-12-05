@@ -1,6 +1,6 @@
 # Smart Nightstand
 
-In an effort to keep my phone out of my bedroom, I built a smart nightstand dial that replaces the jobs my phone used to do. This is the code behind it, from my video [LINK TO VIDEO].
+In an effort to keep my phone out of my bedroom, I built a smart nightstand dial that replaces the jobs my phone used to do. This is the code behind it, from my video [LINK TO VIDEO](https://www.youtube.com/watch?v=8R2XDvenw1k).
 
 Feel free to use it as-is, or fork it and make it yours.
 
